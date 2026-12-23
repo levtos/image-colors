@@ -12,7 +12,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 
-from .const import DOMAIN
+from .const import CONF_FOLDER_ID, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TV
+from .folder import FolderSource, remove_folder_data, state_store
 from .source import Source
 from .tv import TVSource, certificate_issue_id
 
@@ -22,7 +23,10 @@ type ImageColorsConfigEntry = ConfigEntry[Source]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ImageColorsConfigEntry) -> bool:
-    source: Source = TVSource(hass, entry)
+    source_class = (
+        TVSource if entry.data[CONF_SOURCE_TYPE] == SOURCE_TV else FolderSource
+    )
+    source: Source = source_class(hass, entry)
     await source.async_setup()
     entry.runtime_data = source
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -54,3 +58,6 @@ async def async_unload_entry(
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, certificate_issue_id(entry.entry_id))
+    if folder_id := entry.data.get(CONF_FOLDER_ID):
+        await hass.async_add_executor_job(remove_folder_data, hass, folder_id)
+        await state_store(hass, entry.entry_id).async_remove()

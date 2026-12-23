@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import math
+import shutil
+import uuid
+from pathlib import Path
 from typing import Any
 
 import probatio as vol
+from homeassistant.components.file_upload import process_uploaded_file
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -18,21 +24,45 @@ from homeassistant.util.ssl import get_default_no_verify_context
 
 from .const import (
     CONF_FINGERPRINT,
+    CONF_FOLDER_ID,
     CONF_INTERVAL,
+    CONF_MODE,
     CONF_SOURCE_TYPE,
     CONF_TV_ENTITY,
     DOMAIN,
+    FOLDER_INTERVAL_DEFAULT,
+    FOLDER_INTERVAL_MAX,
+    FOLDER_INTERVAL_MIN,
     MARGIN_KEYS,
+    MODE_LOOP,
+    MODE_ONCE,
+    SOURCE_FOLDER,
     SOURCE_TV,
     TV_INTERVAL_DEFAULT,
     TV_INTERVAL_MAX,
     TV_INTERVAL_MIN,
     WEBOSTV_DOMAIN,
 )
+from .folder import (
+    PENDING_IMPORTS,
+    FolderSource,
+    ImportRequest,
+    import_dir,
+    list_import_directories,
+    staging_dir,
+)
+from .folder_store import thumbnail
+from .raster import contact_sheet
 from .source import margins_from
 from .tv_client import CaptureError, async_read_fingerprint
 
 CONF_NAME = "name"
+CONF_UPLOAD = "upload"
+CONF_DIRECTORY = "directory"
+CONF_DISABLED = "disabled"
+CONF_PAGE = "page"
+CONF_NEXT = "next"
+PAGE_SIZE = 30
 
 
 def seconds(minimum: int, maximum: int) -> selector.NumberSelector:
@@ -70,6 +100,59 @@ def margins_are_valid(user_input: dict[str, Any]) -> bool:
     return True
 
 
+def mode_selector() -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[MODE_LOOP, MODE_ONCE], translation_key=CONF_MODE
+        )
+    )
+
+
+async def async_source_fields(hass: HomeAssistant) -> dict[vol.Marker, Any]:
+    """Offer a ZIP upload and the directories waiting for import."""
+    fields: dict[vol.Marker, Any] = {
+        vol.Optional(CONF_UPLOAD): selector.FileSelector(
+            selector.FileSelectorConfig(accept=".zip")
+        )
+    }
+    if directories := await hass.async_add_executor_job(
+        list_import_directories, import_dir(hass)
+    ):
+        fields[vol.Optional(CONF_DIRECTORY)] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=directories, mode=selector.SelectSelectorMode.DROPDOWN
+            )
+        )
+    return fields
+
+
+def _stage_upload(hass: HomeAssistant, file_id: str, target: Path) -> Path:
+    target.mkdir(parents=True, exist_ok=True)
+    with process_uploaded_file(hass, file_id) as uploaded:
+        return Path(shutil.move(uploaded, target / f"{uuid.uuid4().hex}.zip"))
+
+
+def one_source_chosen(user_input: dict[str, Any]) -> bool:
+    return bool(user_input.get(CONF_UPLOAD)) != bool(user_input.get(CONF_DIRECTORY))
+
+
+async def async_import_request(
+    hass: HomeAssistant, user_input: dict[str, Any], folder_id: str
+) -> ImportRequest:
+    """Turn the chosen ZIP or directory into an import job."""
+    if file_id := user_input.get(CONF_UPLOAD):
+        path = await hass.async_add_executor_job(
+            _stage_upload, hass, file_id, staging_dir(hass, folder_id)
+        )
+        return ImportRequest(path, is_zip=True)
+    directories = await hass.async_add_executor_job(
+        list_import_directories, import_dir(hass)
+    )
+    if user_input[CONF_DIRECTORY] not in directories:
+        raise ValueError("unknown directory")
+    return ImportRequest(import_dir(hass) / user_input[CONF_DIRECTORY], is_zip=False)
+
+
 def tv_name(hass: HomeAssistant, entity: er.RegistryEntry) -> str:
     state = hass.states.get(entity.entity_id)
     return (state.name if state else None) or entity.original_name or "TV"
@@ -86,7 +169,7 @@ class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="user", menu_options=["tv"])
+        return self.async_show_menu(step_id="user", menu_options=["tv", "folder"])
 
     async def async_step_tv(
         self, user_input: dict[str, Any] | None = None
@@ -134,12 +217,229 @@ class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id="tv", data_schema=schema, errors=errors)
 
+    async def async_step_folder(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        values: dict[str, Any] = user_input or {}
+        if user_input is not None:
+            name = user_input[CONF_NAME].strip()
+            if not name:
+                errors[CONF_NAME] = "name_missing"
+            elif not one_source_chosen(user_input):
+                errors["base"] = "choose_one_source"
+            elif not margins_are_valid(user_input):
+                errors["base"] = "margins_too_large"
+            else:
+                folder_id = uuid.uuid4().hex
+                try:
+                    request = await async_import_request(
+                        self.hass, user_input, folder_id
+                    )
+                except OSError, ValueError:
+                    errors["base"] = "upload_failed"
+                else:
+                    pending = self.hass.data.setdefault(PENDING_IMPORTS, {})
+                    pending[folder_id] = request
+                    return self.async_create_entry(
+                        description="folder",
+                        title=name,
+                        data={
+                            CONF_SOURCE_TYPE: SOURCE_FOLDER,
+                            CONF_FOLDER_ID: folder_id,
+                        },
+                        options={
+                            CONF_INTERVAL: int(user_input[CONF_INTERVAL]),
+                            CONF_MODE: user_input[CONF_MODE],
+                            **{key: user_input[key] for key in MARGIN_KEYS},
+                        },
+                    )
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_NAME, default=values.get(CONF_NAME, vol.UNDEFINED)
+                ): selector.TextSelector(),
+                **await async_source_fields(self.hass),
+                vol.Required(
+                    CONF_INTERVAL,
+                    default=values.get(CONF_INTERVAL, FOLDER_INTERVAL_DEFAULT),
+                ): seconds(FOLDER_INTERVAL_MIN, FOLDER_INTERVAL_MAX),
+                vol.Required(
+                    CONF_MODE, default=values.get(CONF_MODE, MODE_LOOP)
+                ): mode_selector(),
+                **margin_fields(values),
+            }
+        )
+        return self.async_show_form(step_id="folder", data_schema=schema, errors=errors)
+
 
 class ImageColorsOptionsFlow(OptionsFlow):
+    _page = 0
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        return await self.async_step_tv()
+        if self.config_entry.data[CONF_SOURCE_TYPE] == SOURCE_TV:
+            return await self.async_step_tv()
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["settings", "add_pictures", "choose_pictures"],
+        )
+
+    def _folder(self) -> FolderSource | None:
+        return getattr(self.config_entry, "runtime_data", None)
+
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        options = self.config_entry.options
+        if user_input is not None:
+            if name := user_input[CONF_NAME].strip():
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, title=name
+                )
+                return self.async_create_entry(
+                    data={
+                        **options,
+                        CONF_INTERVAL: int(user_input[CONF_INTERVAL]),
+                        CONF_MODE: user_input[CONF_MODE],
+                    }
+                )
+            errors[CONF_NAME] = "name_missing"
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_NAME, default=self.config_entry.title
+                ): selector.TextSelector(),
+                vol.Required(
+                    CONF_INTERVAL,
+                    default=options.get(CONF_INTERVAL, FOLDER_INTERVAL_DEFAULT),
+                ): seconds(FOLDER_INTERVAL_MIN, FOLDER_INTERVAL_MAX),
+                vol.Required(
+                    CONF_MODE, default=options.get(CONF_MODE, MODE_LOOP)
+                ): mode_selector(),
+            }
+        )
+        return self.async_show_form(
+            step_id="settings", data_schema=schema, errors=errors
+        )
+
+    async def async_step_add_pictures(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        source = self._folder()
+        if source is None:
+            return self.async_abort(reason="not_loaded")
+        if source.importing:
+            return self.async_abort(reason="import_running")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not one_source_chosen(user_input):
+                errors["base"] = "choose_one_source"
+            else:
+                try:
+                    request = await async_import_request(
+                        self.hass, user_input, source.folder_id
+                    )
+                except OSError, ValueError:
+                    errors["base"] = "upload_failed"
+                else:
+                    source.async_start_import(request)
+                    return self.async_abort(reason="import_started")
+        return self.async_show_form(
+            step_id="add_pictures",
+            data_schema=vol.Schema(await async_source_fields(self.hass)),
+            errors=errors,
+        )
+
+    async def async_step_choose_pictures(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        source = self._folder()
+        if source is None:
+            return self.async_abort(reason="not_loaded")
+        if not source.pictures:
+            return self.async_abort(reason="no_pictures")
+        pages = math.ceil(len(source.pictures) / PAGE_SIZE)
+        if pages == 1:
+            return await self.async_step_pictures()
+        if user_input is not None:
+            self._page = int(user_input[CONF_PAGE]) - 1
+            return await self.async_step_pictures()
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_PAGE, default=1): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1,
+                        max=pages,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                )
+            }
+        )
+        return self.async_show_form(
+            step_id="choose_pictures",
+            data_schema=schema,
+            description_placeholders={"pages": str(pages)},
+        )
+
+    async def async_step_pictures(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        source = self._folder()
+        if source is None:
+            return self.async_abort(reason="not_loaded")
+        pages = math.ceil(len(source.pictures) / PAGE_SIZE)
+        start = self._page * PAGE_SIZE
+        page = source.pictures[start : start + PAGE_SIZE]
+        if user_input is not None and CONF_DISABLED in user_input:
+            await source.async_set_enabled(
+                {picture.name for picture in page}, set(user_input[CONF_DISABLED])
+            )
+            if not user_input.get(CONF_NEXT):
+                return self.async_create_entry(data=dict(self.config_entry.options))
+            self._page += 1
+            return await self.async_step_pictures()
+
+        thumbnails = await self.hass.async_add_executor_job(
+            lambda: [thumbnail(source.folder, picture) for picture in page]
+        )
+        sheet = await self.hass.async_add_executor_job(
+            contact_sheet, thumbnails, start + 1
+        )
+        fields: dict[vol.Marker, Any] = {
+            vol.Required(
+                CONF_DISABLED,
+                default=[picture.name for picture in page if not picture.enabled],
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[
+                        selector.SelectOptionDict(
+                            value=picture.name, label=f"{number} · {picture.name}"
+                        )
+                        for number, picture in enumerate(page, start + 1)
+                    ],
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+        }
+        if self._page + 1 < pages:
+            fields[vol.Required(CONF_NEXT, default=False)] = selector.BooleanSelector()
+        return self.async_show_form(
+            step_id="pictures",
+            data_schema=vol.Schema(fields),
+            description_placeholders={
+                "page": str(self._page + 1),
+                "pages": str(pages),
+                "sheet": "data:image/jpeg;base64,"
+                + base64.b64encode(sheet).decode("ascii"),
+            },
+        )
 
     async def async_step_tv(
         self, user_input: dict[str, Any] | None = None

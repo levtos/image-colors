@@ -225,6 +225,28 @@ def thumbnail_jpeg(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
+def contact_sheet(
+    thumbnails: Sequence[bytes | None], first_number: int, columns: int = 6
+) -> bytes:
+    """Put small previews next to each other, each with its number (JPEG)."""
+    width, height = THUMBNAIL_SIZE
+    rows = max(math.ceil(len(thumbnails) / columns), 1)
+    sheet = Image.new("RGB", (columns * width, rows * height), (24, 24, 24))
+    draw = ImageDraw.Draw(sheet)
+    for index, data in enumerate(thumbnails):
+        x, y = index % columns * width, index // columns * height
+        if data:
+            with Image.open(io.BytesIO(data), formats=["JPEG"]) as small:
+                sheet.paste(small, (x, y))
+        label = str(first_number + index)
+        right = draw.textlength(label, font_size=16) + x + 10
+        draw.rectangle((x + 2, y + 2, right, y + 24), fill=(0, 0, 0))
+        draw.text((x + 6, y + 4), label, fill=(255, 255, 255), font_size=16)
+    buffer = io.BytesIO()
+    sheet.save(buffer, "JPEG", quality=75)
+    return buffer.getvalue()
+
+
 def field_color(grid: bytes, columns: range, rows: range) -> tuple[int, int, int]:
     """Average a block of grid cells in linear light."""
     sums = [0.0, 0.0, 0.0]
