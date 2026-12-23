@@ -1,0 +1,14 @@
+{
+  "domain": "image_colors",
+  "name": "Bildfarben",
+  "after_dependencies": ["webostv"],
+  "codeowners": ["@levtos-claude"],
+  "config_flow": true,
+  "dependencies": ["file_upload", "persistent_notification", "repairs"],
+  "documentation": "https://github.com/Levtos/image-colors",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Levtos/image-colors/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
