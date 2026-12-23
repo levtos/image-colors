@@ -273,8 +273,18 @@ async def test_add_pictures_through_the_options(hass, uploaded):
     assert names(entry) == ["1.png", "2.png", "3.png", "10.png"]
 
 
-async def test_only_one_import_at_a_time(hass):
+@pytest.mark.parametrize("step", ["add_pictures", "choose_pictures"])
+async def test_no_changes_to_pictures_during_an_import(hass, step):
     entry = await setup_folder(hass, THREE)
     entry.runtime_data.importing = True
-    result = await open_menu(hass, entry, "add_pictures")
+    result = await open_menu(hass, entry, step)
     assert result["reason"] == "import_running"
+
+
+async def test_an_import_that_starts_while_choosing(hass):
+    entry = await setup_folder(hass, THREE)
+    form = await open_menu(hass, entry, "choose_pictures")
+    entry.runtime_data.importing = True
+    result = await submit(hass, form, {"disabled": ["1.png"]})
+    assert result["reason"] == "import_running"
+    assert all(picture.enabled for picture in entry.runtime_data.pictures)

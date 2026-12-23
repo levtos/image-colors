@@ -362,6 +362,8 @@ class ImageColorsOptionsFlow(OptionsFlow):
         source = self._folder()
         if source is None:
             return self.async_abort(reason="not_loaded")
+        if source.importing:
+            return self.async_abort(reason="import_running")
         if source.unreadable:
             return self.async_abort(reason="unreadable")
         if not source.pictures:
@@ -396,6 +398,9 @@ class ImageColorsOptionsFlow(OptionsFlow):
         source = self._folder()
         if source is None:
             return self.async_abort(reason="not_loaded")
+        # An import started meanwhile would overwrite the selection.
+        if source.importing:
+            return self.async_abort(reason="import_running")
         if user_input is not None:
             # The pictures that were on screen, even if the folder changed since.
             await source.async_set_enabled(
