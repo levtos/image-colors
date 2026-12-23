@@ -1,1 +1,56 @@
-"""Bildfarben: turn pictures into a small colour grid."""
+"""Bildfarben: turn pictures into a small colour grid.
+
+One config entry is one picture source. The integration knows no lamps, rooms
+or titles; it only publishes colours while a source is switched on.
+"""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
+
+from .const import DOMAIN
+from .source import Source
+from .tv import TVSource, certificate_issue_id
+
+PLATFORMS = [Platform.IMAGE, Platform.SENSOR, Platform.SWITCH]
+
+type ImageColorsConfigEntry = ConfigEntry[Source]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ImageColorsConfigEntry) -> bool:
+    source: Source = TVSource(hass, entry)
+    await source.async_setup()
+    entry.runtime_data = source
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
+    return True
+
+
+async def _async_entry_updated(
+    hass: HomeAssistant, entry: ImageColorsConfigEntry
+) -> None:
+    """Apply a new name or new options without interrupting the source."""
+    devices = dr.async_get(hass)
+    device = devices.async_get_device_by_identifier(
+        (DOMAIN, entry.entry_id), entry.entry_id
+    )
+    if device and device.name != entry.title:
+        devices.async_update_device(device.id, name=entry.title)
+    await entry.runtime_data.async_apply_options()
+
+
+async def async_unload_entry(
+    hass: HomeAssistant, entry: ImageColorsConfigEntry
+) -> bool:
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.async_unload()
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    ir.async_delete_issue(hass, DOMAIN, certificate_issue_id(entry.entry_id))

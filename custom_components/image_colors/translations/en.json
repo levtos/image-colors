@@ -1,0 +1,84 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add picture source",
+        "menu_options": {
+          "tv": "TV (LG webOS)"
+        }
+      },
+      "tv": {
+        "title": "TV",
+        "description": "Choose a TV that is already set up in Home Assistant. It has to be switched on now.",
+        "data": {
+          "tv_entity": "TV",
+          "name": "Name"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The TV cannot be reached. Is it switched on?",
+      "not_a_tv": "This is not a TV of the LG webOS integration."
+    },
+    "abort": {
+      "already_configured": "This source has already been added."
+    }
+  },
+  "options": {
+    "step": {
+      "tv": {
+        "title": "Settings",
+        "description": "Margins are cut off before the colours are read.",
+        "data": {
+          "interval": "New picture every",
+          "margin_top": "Margin top",
+          "margin_right": "Margin right",
+          "margin_bottom": "Margin bottom",
+          "margin_left": "Margin left"
+        }
+      }
+    },
+    "error": {
+      "margins_too_large": "The margins leave no picture."
+    }
+  },
+  "entity": {
+    "switch": {
+      "active": {
+        "name": "Active"
+      }
+    },
+    "sensor": {
+      "grid": {
+        "name": "Colour grid",
+        "state": {
+          "ready": "Ready",
+          "black": "Black",
+          "inactive": "Inactive",
+          "error": "Error"
+        }
+      }
+    },
+    "image": {
+      "preview": {
+        "name": "Preview"
+      }
+    }
+  },
+  "issues": {
+    "certificate_changed": {
+      "title": "TV certificate changed: {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "TV certificate changed: {name}",
+            "description": "The TV now identifies itself differently. This happens after a reset or an update. Confirm only if you expect this. Until then no pictures are fetched."
+          }
+        },
+        "abort": {
+          "source_removed": "This source no longer exists."
+        }
+      }
+    }
+  }
+}

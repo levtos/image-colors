@@ -238,14 +238,19 @@ def field_color(grid: bytes, columns: range, rows: range) -> tuple[int, int, int
     return red, green, blue
 
 
-def render_preview(grid: bytes) -> bytes:
-    """Draw the grid as tiles with the five sample fields next to it (PNG)."""
-    if len(grid) != GRID_BYTES:
+def render_preview(grid: bytes | None) -> bytes:
+    """Draw the grid as tiles with the five sample fields next to it (PNG).
+
+    Without a grid the picture is an empty gray area.
+    """
+    if grid and len(grid) != GRID_BYTES:
         raise ValueError("unexpected grid size")
     tile, gap, swatch = 20, 16, 72
     canvas = Image.new(
         "RGB", (COLUMNS * tile + gap + swatch, ROWS * tile), (24, 24, 24)
     )
+    if not grid:
+        return _png(canvas)
     draw = ImageDraw.Draw(canvas)
     for row in range(ROWS):
         for column in range(COLUMNS):
@@ -267,6 +272,10 @@ def render_preview(grid: bytes) -> bytes:
             fill=(0, 0, 0) if luminance > 140 else (255, 255, 255),
             font_size=18,
         )
+    return _png(canvas)
+
+
+def _png(image: Image.Image) -> bytes:
     buffer = io.BytesIO()
-    canvas.save(buffer, "PNG")
+    image.save(buffer, "PNG")
     return buffer.getvalue()
