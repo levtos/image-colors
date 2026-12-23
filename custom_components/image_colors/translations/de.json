@@ -158,6 +158,12 @@
               "importing": "Import läuft",
               "unreadable": "Die gespeicherten Bilder sind nicht lesbar"
             }
+          },
+          "last_capture_seconds": {
+            "name": "Dauer der letzten Aufnahme"
+          },
+          "skipped_ticks": {
+            "name": "Ausgelassene Takte"
           }
         }
       }
@@ -165,6 +171,11 @@
     "image": {
       "preview": {
         "name": "Vorschau"
+      }
+    },
+    "number": {
+      "interval": {
+        "name": "Takt"
       }
     }
   },

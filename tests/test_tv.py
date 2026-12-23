@@ -265,7 +265,13 @@ async def test_preview_picture(hass, tv_entry, fake_tv):
 async def test_bulky_attributes_are_not_recorded(hass, tv_entry):
     from custom_components.image_colors.sensor import GridSensor
 
-    assert GridSensor._unrecorded_attributes == {"grid", "sequence", "captured_at"}
+    assert GridSensor._unrecorded_attributes == {
+        "grid",
+        "sequence",
+        "captured_at",
+        "last_capture_seconds",
+        "skipped_ticks",
+    }
 
 
 async def test_interval_option_applies_without_reload(hass, tv_entry, fake_tv):

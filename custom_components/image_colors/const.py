@@ -28,8 +28,10 @@ MARGIN_KEYS = (
 )
 
 TV_INTERVAL_DEFAULT = 30
-TV_INTERVAL_MIN = 10
+TV_INTERVAL_MIN = 1
 TV_INTERVAL_MAX = 3600
+# The range of the number entity; the dialog allows longer intervals.
+TV_INTERVAL_ENTITY_MAX = 60
 
 FOLDER_INTERVAL_DEFAULT = 15
 FOLDER_INTERVAL_MIN = 5

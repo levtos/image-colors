@@ -23,7 +23,7 @@ from .folder import (
 from .source import Source
 from .tv import TVSource, certificate_issue_id
 
-PLATFORMS = [Platform.IMAGE, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.IMAGE, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 
 type ImageColorsConfigEntry = ConfigEntry[Source]
 

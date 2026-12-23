@@ -114,6 +114,10 @@ class Source(ABC):
     async def async_unload(self) -> None:
         """Stop everything."""
 
+    def extra_attributes(self) -> dict[str, Any]:
+        """Attributes of the colour grid that only some sources have."""
+        return {}
+
     def diagnostics(self) -> dict[str, Any]:
         """Details for the diagnostics download. Must not contain private data."""
         return {

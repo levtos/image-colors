@@ -27,7 +27,9 @@ class GridSensor(SourceEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [state.value for state in SourceState]
     # Changing with every result and large: kept out of the database.
-    _unrecorded_attributes = frozenset({"grid", "sequence", "captured_at"})
+    _unrecorded_attributes = frozenset(
+        {"grid", "sequence", "captured_at", "last_capture_seconds", "skipped_ticks"}
+    )
 
     @property
     def native_value(self) -> str:
@@ -45,4 +47,5 @@ class GridSensor(SourceEntity, SensorEntity):
             "captured_at": result.captured_at.isoformat(),
             "source_type": self.source.source_type,
             "reason": result.reason,
+            **self.source.extra_attributes(),
         }

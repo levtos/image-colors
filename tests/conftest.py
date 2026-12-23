@@ -86,6 +86,7 @@ class FakeTV:
     response: dict | None = None
     address: str | None = None
     command_delay: float = 0
+    gate: asyncio.Event | None = None
     command_error: Exception | None = None
     port: int = 0
     fingerprint: str = ""
@@ -129,6 +130,8 @@ class FakeTV:
         self.commands += 1
         if self.command_delay:
             await asyncio.sleep(self.command_delay)
+        if self.gate:
+            await self.gate.wait()
         if self.command_error:
             raise self.command_error
         if self.response is not None:

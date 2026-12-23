@@ -158,6 +158,12 @@
               "importing": "Import is running",
               "unreadable": "The stored pictures cannot be read"
             }
+          },
+          "last_capture_seconds": {
+            "name": "Duration of the last capture"
+          },
+          "skipped_ticks": {
+            "name": "Skipped captures"
           }
         }
       }
@@ -165,6 +171,11 @@
     "image": {
       "preview": {
         "name": "Preview"
+      }
+    },
+    "number": {
+      "interval": {
+        "name": "Interval"
       }
     }
   },
