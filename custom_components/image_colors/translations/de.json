@@ -1,0 +1,246 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bildquelle hinzufügen",
+        "menu_options": {
+          "tv": "Fernseher (LG webOS)",
+          "folder": "Bildordner"
+        }
+      },
+      "tv": {
+        "title": "Fernseher",
+        "description": "Wähle einen Fernseher, der schon in Home Assistant eingerichtet ist. Er muss jetzt eingeschaltet sein.",
+        "data": {
+          "tv_entity": "Fernseher",
+          "name": "Name"
+        }
+      },
+      "folder": {
+        "title": "Bildordner",
+        "description": "Der Bildrand wird beim Import fest angewendet und lässt sich später nicht ändern. Die Originalbilder werden nicht gespeichert. Größere Sammlungen: Lege ein Verzeichnis unter config/image_colors/import/ ab.",
+        "data": {
+          "name": "Name",
+          "upload": "ZIP-Datei (bis 100 MB)",
+          "directory": "oder ein Verzeichnis zum Import",
+          "interval": "Nächstes Bild nach",
+          "mode": "Ablauf",
+          "margin_top": "Bildrand oben",
+          "margin_right": "Bildrand rechts",
+          "margin_bottom": "Bildrand unten",
+          "margin_left": "Bildrand links"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Der Fernseher ist nicht erreichbar. Ist er eingeschaltet?",
+      "not_a_tv": "Das ist kein Fernseher der LG-webOS-Integration.",
+      "name_missing": "Gib einen Namen ein.",
+      "choose_one_source": "Wähle entweder eine ZIP-Datei oder ein Verzeichnis.",
+      "upload_failed": "Die Dateien konnten nicht gelesen werden. Versuche es noch einmal.",
+      "margins_too_large": "Bei diesen Rändern bleibt kein Bild übrig."
+    },
+    "abort": {
+      "already_configured": "Diese Quelle ist schon eingerichtet."
+    },
+    "create_entry": {
+      "folder": "Der Import läuft im Hintergrund. Den Fortschritt siehst du unter Benachrichtigungen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Bildordner",
+        "menu_options": {
+          "settings": "Name und Abspielen",
+          "add_pictures": "Bilder hinzufügen",
+          "choose_pictures": "Bilder abwählen"
+        }
+      },
+      "tv": {
+        "title": "Einstellungen",
+        "description": "Der Bildrand wird abgeschnitten, bevor die Farben gelesen werden.",
+        "data": {
+          "interval": "Neues Bild alle",
+          "margin_top": "Bildrand oben",
+          "margin_right": "Bildrand rechts",
+          "margin_bottom": "Bildrand unten",
+          "margin_left": "Bildrand links"
+        }
+      },
+      "settings": {
+        "title": "Name und Abspielen",
+        "data": {
+          "name": "Name",
+          "interval": "Nächstes Bild nach",
+          "mode": "Ablauf"
+        }
+      },
+      "add_pictures": {
+        "title": "Bilder hinzufügen",
+        "description": "Bilder mit gleichem Namen werden ersetzt. Es gilt der Bildrand dieses Ordners. Größere Sammlungen: Lege ein Verzeichnis unter config/image_colors/import/ ab.",
+        "data": {
+          "upload": "ZIP-Datei (bis 100 MB)",
+          "directory": "oder ein Verzeichnis zum Import"
+        }
+      },
+      "choose_pictures": {
+        "title": "Bilder abwählen",
+        "description": "Es gibt {pages} Seiten.",
+        "data": {
+          "page": "Seite"
+        }
+      },
+      "pictures": {
+        "title": "Bilder abwählen",
+        "description": "Seite {page} von {pages}. Angehakte Bilder werden nicht gezeigt.\n\n![Bilder]({sheet})",
+        "data": {
+          "disabled": "Nicht zeigen",
+          "next": "Mit der nächsten Seite weitermachen"
+        }
+      }
+    },
+    "error": {
+      "name_missing": "Gib einen Namen ein.",
+      "choose_one_source": "Wähle entweder eine ZIP-Datei oder ein Verzeichnis.",
+      "upload_failed": "Die Dateien konnten nicht gelesen werden. Versuche es noch einmal.",
+      "margins_too_large": "Bei diesen Rändern bleibt kein Bild übrig."
+    },
+    "abort": {
+      "not_loaded": "Diese Quelle ist nicht geladen.",
+      "import_running": "Es läuft schon ein Import. Warte, bis er fertig ist.",
+      "import_started": "Der Import läuft im Hintergrund. Den Fortschritt siehst du unter Benachrichtigungen.",
+      "no_pictures": "Dieser Ordner hat noch keine Bilder.",
+      "unreadable": "Die gespeicherten Bilder sind nicht lesbar. Es wurde nichts gelöscht."
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "loop": "Endlos wiederholen",
+        "once": "Einmal, letztes Bild halten"
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "active": {
+        "name": "Aktiv"
+      }
+    },
+    "sensor": {
+      "grid": {
+        "name": "Farbraster",
+        "state": {
+          "ready": "Bereit",
+          "black": "Schwarz",
+          "inactive": "Inaktiv",
+          "error": "Fehler"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "tv_off": "Fernseher ist aus",
+              "tv_unavailable": "Fernseher ist nicht verfügbar",
+              "tv_missing": "Fernseher ist nicht mehr eingerichtet",
+              "timeout": "Der Fernseher hat zu lange gebraucht",
+              "command_failed": "Der Fernseher hat die Anfrage abgelehnt",
+              "invalid_response": "Unerwartete Antwort vom Fernseher",
+              "bad_address": "Der Fernseher hat eine unerwartete Adresse genannt",
+              "redirect": "Der Fernseher hat umgeleitet",
+              "fetch_failed": "Das Bild konnte nicht geladen werden",
+              "too_large": "Das Bild ist zu groß",
+              "not_jpeg": "Der Fernseher hat kein JPEG-Bild geliefert",
+              "decode_failed": "Das Bild ist beschädigt",
+              "certificate_changed": "Das Zertifikat des Fernsehers hat sich geändert",
+              "no_images": "Keine Bilder",
+              "importing": "Import läuft",
+              "unreadable": "Die gespeicherten Bilder sind nicht lesbar"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "preview": {
+        "name": "Vorschau"
+      }
+    }
+  },
+  "issues": {
+    "certificate_changed": {
+      "title": "Zertifikat des Fernsehers geändert: {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Zertifikat des Fernsehers geändert: {name}",
+            "description": "Der Fernseher weist sich jetzt anders aus. Das passiert nach einem Zurücksetzen oder Update. Bestätige nur, wenn du damit rechnest. Bis dahin werden keine Bilder geholt."
+          }
+        },
+        "abort": {
+          "source_removed": "Diese Quelle gibt es nicht mehr."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "import_started": {
+      "message": "Der Import läuft."
+    },
+    "import_progress": {
+      "message": "Import läuft: {done} von {total} Bildern."
+    },
+    "import_done": {
+      "message": "Fertig. Übernommen: {added}, ersetzt: {replaced}, übersprungen: {skipped}. {details}"
+    },
+    "import_failed": {
+      "message": "Import fehlgeschlagen, die bisherigen Bilder bleiben. {reason}"
+    },
+    "import_interrupted": {
+      "message": "Der Import wurde unterbrochen. Bitte starte ihn noch einmal."
+    },
+    "unreadable": {
+      "message": "Die gespeicherten Bilder dieses Ordners sind nicht lesbar. Es wurde nichts gelöscht. Lege den Ordner neu an."
+    },
+    "broken": {
+      "message": "beschädigt"
+    },
+    "too_many_pixels": {
+      "message": "mehr als 50 Megapixel"
+    },
+    "file_too_large": {
+      "message": "Datei zu groß"
+    },
+    "unsafe_path": {
+      "message": "unsicherer Pfad"
+    },
+    "link": {
+      "message": "Verknüpfung"
+    },
+    "not_a_picture": {
+      "message": "kein JPEG-, PNG- oder WebP-Bild"
+    },
+    "encrypted": {
+      "message": "mit Passwort geschützt"
+    },
+    "limit": {
+      "message": "mehr als 2000 Bilder"
+    },
+    "too_large": {
+      "message": "Entpackt mehr als 2 GB."
+    },
+    "not_a_zip": {
+      "message": "Das ist keine ZIP-Datei."
+    },
+    "no_pictures": {
+      "message": "Es wurde kein brauchbares Bild gefunden."
+    },
+    "directory_missing": {
+      "message": "Das Verzeichnis gibt es nicht mehr."
+    },
+    "unexpected": {
+      "message": "Unerwarteter Fehler, siehe Protokoll."
+    }
+  }
+}

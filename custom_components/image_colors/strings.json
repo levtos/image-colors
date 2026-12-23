@@ -1,0 +1,246 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add picture source",
+        "menu_options": {
+          "tv": "TV (LG webOS)",
+          "folder": "Picture folder"
+        }
+      },
+      "tv": {
+        "title": "TV",
+        "description": "Choose a TV that is already set up in Home Assistant. It has to be switched on now.",
+        "data": {
+          "tv_entity": "TV",
+          "name": "Name"
+        }
+      },
+      "folder": {
+        "title": "Picture folder",
+        "description": "The margins are applied once while importing and cannot be changed later. The original pictures are not kept. Larger collections: copy a directory to config/image_colors/import/.",
+        "data": {
+          "name": "Name",
+          "upload": "ZIP file (up to 100 MB)",
+          "directory": "or a directory for import",
+          "interval": "Next picture after",
+          "mode": "Order",
+          "margin_top": "Margin top",
+          "margin_right": "Margin right",
+          "margin_bottom": "Margin bottom",
+          "margin_left": "Margin left"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The TV cannot be reached. Is it switched on?",
+      "not_a_tv": "This is not a TV of the LG webOS integration.",
+      "name_missing": "Enter a name.",
+      "choose_one_source": "Choose either a ZIP file or a directory.",
+      "upload_failed": "The files could not be read. Try again.",
+      "margins_too_large": "The margins leave no picture."
+    },
+    "abort": {
+      "already_configured": "This source has already been added."
+    },
+    "create_entry": {
+      "folder": "The import runs in the background. You can follow it under Notifications."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Picture folder",
+        "menu_options": {
+          "settings": "Name and playback",
+          "add_pictures": "Add pictures",
+          "choose_pictures": "Deselect pictures"
+        }
+      },
+      "tv": {
+        "title": "Settings",
+        "description": "Margins are cut off before the colours are read.",
+        "data": {
+          "interval": "New picture every",
+          "margin_top": "Margin top",
+          "margin_right": "Margin right",
+          "margin_bottom": "Margin bottom",
+          "margin_left": "Margin left"
+        }
+      },
+      "settings": {
+        "title": "Name and playback",
+        "data": {
+          "name": "Name",
+          "interval": "Next picture after",
+          "mode": "Order"
+        }
+      },
+      "add_pictures": {
+        "title": "Add pictures",
+        "description": "Pictures with the same name are replaced. The margins of this folder apply. Larger collections: copy a directory to config/image_colors/import/.",
+        "data": {
+          "upload": "ZIP file (up to 100 MB)",
+          "directory": "or a directory for import"
+        }
+      },
+      "choose_pictures": {
+        "title": "Deselect pictures",
+        "description": "There are {pages} pages.",
+        "data": {
+          "page": "Page"
+        }
+      },
+      "pictures": {
+        "title": "Deselect pictures",
+        "description": "Page {page} of {pages}. Ticked pictures are not shown.\n\n![pictures]({sheet})",
+        "data": {
+          "disabled": "Not shown",
+          "next": "Continue with the next page"
+        }
+      }
+    },
+    "error": {
+      "name_missing": "Enter a name.",
+      "choose_one_source": "Choose either a ZIP file or a directory.",
+      "upload_failed": "The files could not be read. Try again.",
+      "margins_too_large": "The margins leave no picture."
+    },
+    "abort": {
+      "not_loaded": "This source is not loaded.",
+      "import_running": "An import is already running. Wait until it is finished.",
+      "import_started": "The import runs in the background. You can follow it under Notifications.",
+      "no_pictures": "This folder has no pictures yet.",
+      "unreadable": "The stored pictures cannot be read. Nothing was deleted."
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "loop": "Repeat endlessly",
+        "once": "Once, keep the last picture"
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "active": {
+        "name": "Active"
+      }
+    },
+    "sensor": {
+      "grid": {
+        "name": "Colour grid",
+        "state": {
+          "ready": "Ready",
+          "black": "Black",
+          "inactive": "Inactive",
+          "error": "Error"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "tv_off": "TV is off",
+              "tv_unavailable": "TV is not available",
+              "tv_missing": "TV is no longer set up",
+              "timeout": "The TV took too long",
+              "command_failed": "The TV refused the request",
+              "invalid_response": "Unexpected answer from the TV",
+              "bad_address": "The TV named an unexpected address",
+              "redirect": "The TV redirected the request",
+              "fetch_failed": "The picture could not be loaded",
+              "too_large": "The picture is too large",
+              "not_jpeg": "The TV did not deliver a JPEG picture",
+              "decode_failed": "The picture is damaged",
+              "certificate_changed": "The TV certificate changed",
+              "no_images": "No pictures",
+              "importing": "Import is running",
+              "unreadable": "The stored pictures cannot be read"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "preview": {
+        "name": "Preview"
+      }
+    }
+  },
+  "issues": {
+    "certificate_changed": {
+      "title": "TV certificate changed: {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "TV certificate changed: {name}",
+            "description": "The TV now identifies itself differently. This happens after a reset or an update. Confirm only if you expect this. Until then no pictures are fetched."
+          }
+        },
+        "abort": {
+          "source_removed": "This source no longer exists."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "import_started": {
+      "message": "The import is running."
+    },
+    "import_progress": {
+      "message": "Importing: {done} of {total} pictures."
+    },
+    "import_done": {
+      "message": "Done. Imported: {added}, replaced: {replaced}, skipped: {skipped}. {details}"
+    },
+    "import_failed": {
+      "message": "Import failed, the previous pictures stay. {reason}"
+    },
+    "import_interrupted": {
+      "message": "The import was interrupted. Please start it again."
+    },
+    "unreadable": {
+      "message": "The stored pictures of this folder cannot be read. Nothing was deleted. Add the folder again."
+    },
+    "broken": {
+      "message": "damaged"
+    },
+    "too_many_pixels": {
+      "message": "more than 50 megapixels"
+    },
+    "file_too_large": {
+      "message": "file too large"
+    },
+    "unsafe_path": {
+      "message": "unsafe path"
+    },
+    "link": {
+      "message": "link"
+    },
+    "not_a_picture": {
+      "message": "not a JPEG, PNG or WebP picture"
+    },
+    "encrypted": {
+      "message": "password protected"
+    },
+    "limit": {
+      "message": "more than 2000 pictures"
+    },
+    "too_large": {
+      "message": "More than 2 GB unpacked."
+    },
+    "not_a_zip": {
+      "message": "This is not a ZIP file."
+    },
+    "no_pictures": {
+      "message": "No usable picture was found."
+    },
+    "directory_missing": {
+      "message": "The directory no longer exists."
+    },
+    "unexpected": {
+      "message": "Unexpected error, see the log."
+    }
+  }
+}

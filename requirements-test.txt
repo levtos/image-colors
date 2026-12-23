@@ -1,0 +1,6 @@
+# Install with: uv pip install --override requirements-override.txt -r requirements-test.txt
+# The test plugin's newest release targets an older Home Assistant; the override
+# file lifts it to the version the integration is verified against.
+pytest-homeassistant-custom-component==0.13.375
+ruff==0.17.8
+mypy==2.5.0
