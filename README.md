@@ -29,8 +29,12 @@ Jede Bildquelle richtest du einzeln ein. Du kannst beliebig viele anlegen.
 Schalte den Fernseher ein, wähle ihn aus und gib der Quelle einen Namen. Du musst ihn nicht neu koppeln.
 Später stellst du unter **Konfigurieren** ein:
 
-- wie oft ein neues Bild geholt wird (30 Sekunden, mindestens 10),
+- wie oft ein neues Bild geholt wird (Vorgabe 30 Sekunden, mindestens 1),
 - wie viel vom Bildrand abgeschnitten wird (in Prozent, Standard 0).
+
+Den Takt änderst du auch ohne Dialog: Die Zahl **Takt** am Gerät geht von 1 bis 60 Sekunden.
+Sie und **Konfigurieren** zeigen immer denselben Wert. Längere Abstände stellst du unter **Konfigurieren** ein.
+Es läuft immer nur eine Aufnahme. Dauert sie länger als der Takt, wird der nächste ausgelassen und nicht nachgeholt.
 
 Die Integration schaltet den Fernseher nie ein, ändert nichts an ihm und zeigt keine Meldung auf dem Bildschirm.
 Nach einem Neustart von Home Assistant ist die Fernseher-Quelle aus.
@@ -62,13 +66,14 @@ Löschst du die Quelle, werden auch ihre gespeicherten Bilddaten gelöscht.
 
 ## Was du bekommst
 
-Jede Quelle ist ein Gerät mit drei Entitäten:
+Jede Quelle ist ein Gerät mit diesen Entitäten:
 
 | Entität | Bedeutung |
 | --- | --- |
 | Schalter **Aktiv** | Nur solange er an ist, werden Farben geliefert. |
 | Sensor **Farbraster** | Zustand: bereit, schwarz, inaktiv oder Fehler. |
 | Bild **Vorschau** | Das Raster als Kacheln und daneben fünf Messfelder. Nie das Original. |
+| Zahl **Takt** | Nur beim Fernseher: Sekunden zwischen zwei Aufnahmen. |
 
 ### Attribute des Farbrasters
 
@@ -81,12 +86,15 @@ Jede Quelle ist ein Gerät mit drei Entitäten:
 | `captured_at` | Zeitpunkt in UTC. |
 | `source_type` | `tv` oder `folder`. |
 | `reason` | Grund, wenn es keine Farben gibt. |
+| `last_capture_seconds` | Nur Fernseher: Dauer der letzten Aufnahme. |
+| `skipped_ticks` | Nur Fernseher: ausgelassene Takte seit dem Einschalten. |
 
 Bei „inaktiv“ und „Fehler“ ist `grid` leer. Bei „schwarz“ ist es gefüllt.
 
 ## Recorder entlasten
 
 Raster und Zeitstempel werden nicht in der Datenbank gespeichert. Trotzdem entsteht bei jedem Bildwechsel eine Zeile.
+Bei einem Takt von 1 Sekunde sind das bis zu 3.600 Zeilen je Stunde und Entität.
 Wenn du den Verlauf nicht brauchst, schließe Farbraster und Vorschau in der `configuration.yaml` aus.
 Ersetze dabei die Namen durch deine (du findest sie auf der Geräteseite):
 

@@ -1,6 +1,7 @@
 """The diagnostics download must not contain anything private."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +12,9 @@ from custom_components.image_colors.diagnostics import (
 from .conftest import TV_ENTITY, settle, switch
 from .folders import THREE, setup_folder
 
+MANIFEST = Path(__file__).parents[1] / "custom_components/image_colors/manifest.json"
+VERSION = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
+
 
 async def test_tv_source(hass, tv_entry, fake_tv):
     hass.config_entries.async_update_entry(tv_entry, title="Private title")
@@ -19,7 +23,7 @@ async def test_tv_source(hass, tv_entry, fake_tv):
 
     data = await async_get_config_entry_diagnostics(hass, tv_entry)
 
-    assert data["version"] == "0.1.0"
+    assert data["version"] == VERSION
     assert data["source_type"] == "tv"
     assert data["interval"] == 30
     assert data["counters"] == {"captured": 1}
@@ -55,4 +59,4 @@ async def test_source_that_is_not_loaded(hass, tv_entry):
     assert await hass.config_entries.async_unload(tv_entry.entry_id)
     await hass.async_block_till_done()
     data = await async_get_config_entry_diagnostics(hass, tv_entry)
-    assert data["version"] == "0.1.0"
+    assert data["version"] == VERSION

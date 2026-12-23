@@ -65,6 +65,8 @@ class TVSource(Source):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)
         self.last_duration: float | None = None
+        # Ticks left out since switching on because a capture was running.
+        self.skipped_ticks = 0
         self._generation = 0
         self._task: asyncio.Task[None] | None = None
         self._timer: CALLBACK_TYPE | None = None
@@ -110,6 +112,7 @@ class TVSource(Source):
             self._stop()
             self.publish(SourceState.INACTIVE)
             return
+        self.skipped_ticks = 0
         if entity_id := self._tv_entity_id():
             self._tracker = async_track_state_change_event(
                 self.hass, entity_id, self._tv_changed
@@ -125,6 +128,8 @@ class TVSource(Source):
     async def async_apply_options(self) -> None:
         if self.active:
             self._start_timer()
+        # The interval entity shows the new value.
+        self.async_notify()
 
     async def async_unload(self) -> None:
         self.active = False
@@ -162,7 +167,11 @@ class TVSource(Source):
 
     @callback
     def _tick(self, now: datetime | None = None) -> None:
-        if not self.active or (self._task and not self._task.done()):
+        if not self.active:
+            return
+        if self._task and not self._task.done():
+            # Never stacked and never caught up: this tick is simply left out.
+            self.skipped_ticks += 1
             return
         if problem := self._tv_problem():
             self.publish_if_changed(SourceState.INACTIVE, problem)
@@ -250,8 +259,15 @@ class TVSource(Source):
             data={"entry_id": self.entry.entry_id, "fingerprint": fingerprint.hex()},
         )
 
-    def diagnostics(self) -> dict[str, Any]:
-        return super().diagnostics() | {
-            "interval": self.interval,
+    def extra_attributes(self) -> dict[str, Any]:
+        return {
             "last_capture_seconds": self.last_duration,
+            "skipped_ticks": self.skipped_ticks,
         }
+
+    def diagnostics(self) -> dict[str, Any]:
+        return (
+            super().diagnostics()
+            | self.extra_attributes()
+            | {"interval": self.interval}
+        )
