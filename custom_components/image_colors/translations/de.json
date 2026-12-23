@@ -110,7 +110,8 @@
       "not_loaded": "Diese Quelle ist nicht geladen.",
       "import_running": "Es läuft schon ein Import. Warte, bis er fertig ist.",
       "import_started": "Der Import läuft im Hintergrund. Den Fortschritt siehst du unter Benachrichtigungen.",
-      "no_pictures": "Dieser Ordner hat noch keine Bilder."
+      "no_pictures": "Dieser Ordner hat noch keine Bilder.",
+      "unreadable": "Die gespeicherten Bilder sind nicht lesbar. Es wurde nichts gelöscht."
     }
   },
   "selector": {
@@ -154,7 +155,8 @@
               "decode_failed": "Das Bild ist beschädigt",
               "certificate_changed": "Das Zertifikat des Fernsehers hat sich geändert",
               "no_images": "Keine Bilder",
-              "importing": "Import läuft"
+              "importing": "Import läuft",
+              "unreadable": "Die gespeicherten Bilder sind nicht lesbar"
             }
           }
         }
@@ -194,6 +196,12 @@
     },
     "import_failed": {
       "message": "Import fehlgeschlagen, die bisherigen Bilder bleiben. {reason}"
+    },
+    "import_interrupted": {
+      "message": "Der Import wurde unterbrochen. Bitte starte ihn noch einmal."
+    },
+    "unreadable": {
+      "message": "Die gespeicherten Bilder dieses Ordners sind nicht lesbar. Es wurde nichts gelöscht. Lege den Ordner neu an."
     },
     "broken": {
       "message": "beschädigt"

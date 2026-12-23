@@ -6,6 +6,7 @@ or titles; it only publishes colours while a source is switched on.
 
 from __future__ import annotations
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -13,7 +14,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 
 from .const import CONF_FOLDER_ID, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TV
-from .folder import FolderSource, remove_folder_data, state_store
+from .folder import (
+    FolderSource,
+    import_notification_id,
+    remove_folder_data,
+    state_store,
+)
 from .source import Source
 from .tv import TVSource, certificate_issue_id
 
@@ -61,3 +67,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if folder_id := entry.data.get(CONF_FOLDER_ID):
         await hass.async_add_executor_job(remove_folder_data, hass, folder_id)
         await state_store(hass, entry.entry_id).async_remove()
+        persistent_notification.async_dismiss(
+            hass, import_notification_id(entry.entry_id)
+        )

@@ -85,26 +85,25 @@ def remove_folder_data(hass: HomeAssistant, folder_id: str) -> None:
     folder_store.remove(staging_dir(hass, folder_id))
 
 
+def import_notification_id(entry_id: str) -> str:
+    return f"{DOMAIN}_import_{entry_id}"
+
+
 def state_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Remembers whether a folder is playing and since when."""
     return Store(hass, 1, f"{DOMAIN}.{entry_id}")
 
 
-def _prepare(folder: Path, staging: Path, keep_staging: bool) -> list[Picture]:
-    """Clear what an interrupted import left behind and load the pictures."""
+def _prepare(folder: Path, staging: Path, keep_staging: bool) -> None:
+    """Clear what an interrupted import left behind."""
     folder.mkdir(parents=True, exist_ok=True)
-    current = folder_store.current_version(folder)
-    for child in folder.iterdir():
-        if child.is_dir() and child != current:
-            folder_store.remove(child)
+    folder_store.tidy(folder)
     if not keep_staging:
         folder_store.remove(staging)
-    return folder_store.load(folder)
 
 
 def _snapshot(folder: Path) -> tuple[Path | None, list[Picture]]:
-    pictures = folder_store.load(folder)
-    return (folder_store.current_version(folder) if pictures else None), pictures
+    return folder_store.resolve(folder) or (None, [])
 
 
 def _finish_import(builder: VersionBuilder, folder: Path) -> None:
@@ -115,16 +114,22 @@ def _finish_import(builder: VersionBuilder, folder: Path) -> None:
 
 
 def _set_enabled(folder: Path, page: set[str], disabled: set[str]) -> None:
-    version = folder_store.current_version(folder)
-    if version is None:
+    try:
+        found = folder_store.resolve(folder)
+    except folder_store.Unreadable:
         return
-    pictures = [
-        replace(picture, enabled=picture.name not in disabled)
-        if picture.name in page
-        else picture
-        for picture in folder_store.load(folder)
-    ]
-    folder_store.write_index(version, pictures)
+    if found is None:
+        return
+    version, pictures = found
+    folder_store.write_index(
+        version,
+        [
+            replace(picture, enabled=picture.name not in disabled)
+            if picture.name in page
+            else picture
+            for picture in pictures
+        ],
+    )
 
 
 class FolderSource(Source):
@@ -137,6 +142,7 @@ class FolderSource(Source):
         self.folder_id: str = entry.data[CONF_FOLDER_ID]
         self.folder = folder_dir(hass, self.folder_id)
         self.pictures: list[Picture] = []
+        self.unreadable = False
         self.importing = False
         self._lock = asyncio.Lock()
         self._store = state_store(hass, entry.entry_id)
@@ -152,18 +158,22 @@ class FolderSource(Source):
     async def async_setup(self) -> None:
         stored = await self._store.async_load() or {}
         request = self.hass.data.get(PENDING_IMPORTS, {}).pop(self.folder_id, None)
-        self.pictures = await self.hass.async_add_executor_job(
+        await self.hass.async_add_executor_job(
             _prepare,
             self.folder,
             staging_dir(self.hass, self.folder_id),
             request is not None,
         )
+        await self._async_load()
         if stored.get("active") and (started := stored.get("started")):
             self._started = dt_util.parse_datetime(started)
             self.active = self._started is not None
         self.publish(SourceState.INACTIVE)
         if request:
             self.async_start_import(request)
+        elif stored.get("importing"):
+            self._notify(await self._async_texts(), "import_interrupted")
+            await self._async_save()
         self._play()
 
     async def async_set_active(self, active: bool) -> None:
@@ -178,10 +188,15 @@ class FolderSource(Source):
         else:
             self._cancel_timer()
             self.publish(SourceState.INACTIVE)
+        await self._async_save()
+
+    async def _async_save(self) -> None:
+        # "importing" stays set if Home Assistant stops during an import.
         await self._store.async_save(
             {
-                "active": active,
+                "active": self.active,
                 "started": self._started.isoformat() if self._started else None,
+                "importing": self.importing,
             }
         )
 
@@ -191,10 +206,19 @@ class FolderSource(Source):
     async def async_unload(self) -> None:
         self._cancel_timer()
 
+    async def _async_load(self) -> None:
+        try:
+            self.pictures = await self.hass.async_add_executor_job(
+                folder_store.load, self.folder
+            )
+            self.unreadable = False
+        except folder_store.Unreadable:
+            _LOGGER.error("Stored pictures cannot be read; nothing was deleted")
+            self.pictures = []
+            self.unreadable = True
+
     async def async_reload_pictures(self) -> None:
-        self.pictures = await self.hass.async_add_executor_job(
-            folder_store.load, self.folder
-        )
+        await self._async_load()
         self._loaded += 1
         self._shown = None
         self._play()
@@ -225,7 +249,8 @@ class FolderSource(Source):
             if self.importing:
                 self.publish_if_changed(SourceState.INACTIVE, "importing")
             else:
-                self.publish_if_changed(SourceState.ERROR, "no_images")
+                reason = "unreadable" if self.unreadable else "no_images"
+                self.publish_if_changed(SourceState.ERROR, reason)
             return
 
         count = len(pictures)
@@ -262,13 +287,17 @@ class FolderSource(Source):
             for key, value in strings.items()
         }
 
+    @property
+    def notification_id(self) -> str:
+        return import_notification_id(self.entry.entry_id)
+
     @callback
     def _notify(self, texts: dict[str, str], key: str, **values: Any) -> None:
         persistent_notification.async_create(
             self.hass,
             texts.get(key, key).format(**values),
             title=f"Bildfarben: {self.entry.title}",
-            notification_id=f"{DOMAIN}_import_{self.entry.entry_id}",
+            notification_id=self.notification_id,
         )
 
     async def _async_import(self, request: ImportRequest) -> None:
@@ -277,8 +306,10 @@ class FolderSource(Source):
         texts = await self._async_texts()
         version = self.folder / f"v{time.time_ns()}"
         archive: zipfile.ZipFile | None = None
-        done = cancelled = False
+        done = False
+        failure: str | None = None
         try:
+            await self._async_save()
             self._notify(texts, "import_started")
             previous, existing = await run(_snapshot, self.folder)
             if request.is_zip:
@@ -312,7 +343,14 @@ class FolderSource(Source):
             if not summary.added and not summary.replaced:
                 raise ImportFailed("no_pictures")
             async with self._lock:
-                await run(_finish_import, builder, self.folder)
+                # The switch is never abandoned half way: wait for it even if
+                # the import is cancelled right now.
+                switching = run(_finish_import, builder, self.folder)
+                try:
+                    await asyncio.shield(switching)
+                except asyncio.CancelledError:
+                    await switching
+                    raise
             done = True
             self.count("imports")
             self._notify(
@@ -323,26 +361,28 @@ class FolderSource(Source):
                 skipped=skipped.total(),
                 details=_details(texts, skipped),
             )
-        except asyncio.CancelledError:
-            cancelled = True
-            raise
         except ImportFailed as err:
-            self.count("imports_failed")
-            self._notify(texts, "import_failed", reason=texts.get(err.reason, ""))
+            failure = err.reason
+        except folder_store.Unreadable:
+            failure = "unreadable"
         except Exception as err:
             _LOGGER.error("Import failed: %s", type(err).__name__)
-            self.count("imports_failed")
-            self._notify(texts, "import_failed", reason=texts.get("unexpected", ""))
+            failure = "unexpected"
         finally:
             if archive:
-                await run(archive.close)
-            if not done:
-                await run(folder_store.remove, version)
-            if request.is_zip:
-                await run(folder_store.remove, staging_dir(self.hass, self.folder_id))
-            self.importing = False
-            if not cancelled:
-                await self.async_reload_pictures()
+                archive.close()
+        # A cancelled import ends above and deletes nothing: the next start
+        # tidies up and reports the interruption.
+        if failure:
+            self.count("imports_failed")
+            self._notify(texts, "import_failed", reason=texts.get(failure, ""))
+        if not done:
+            await run(folder_store.remove, version)
+        if request.is_zip:
+            await run(folder_store.remove, staging_dir(self.hass, self.folder_id))
+        self.importing = False
+        await self._async_save()
+        await self.async_reload_pictures()
 
     def diagnostics(self) -> dict[str, Any]:
         return super().diagnostics() | {
@@ -351,6 +391,7 @@ class FolderSource(Source):
             "pictures": len(self.pictures),
             "disabled": sum(not picture.enabled for picture in self.pictures),
             "importing": self.importing,
+            "unreadable": self.unreadable,
         }
 
 

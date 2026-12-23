@@ -7,7 +7,9 @@ Layout below `<config>/image_colors/folders/<folder id>/`:
     <version>/thumbs/     small previews
 
 A new version is written completely next to the old one and becomes valid by
-replacing `current.json` in one step. All functions block.
+replacing `current.json` in one step. The originals are not stored, so nothing
+is ever deleted unless the valid version has just been read successfully.
+All functions block.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import base64
 import json
 import os
 import shutil
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +27,10 @@ from .raster import GRID_BYTES
 POINTER = "current.json"
 INDEX = "index.json"
 THUMBS = "thumbs"
+
+
+class Unreadable(Exception):
+    """There are stored pictures, but they cannot be read."""
 
 
 @dataclass(frozen=True)
@@ -46,13 +53,15 @@ def _write_json(path: Path, content: object) -> None:
     os.replace(temporary, path)
 
 
-def current_version(folder: Path) -> Path | None:
-    """Return the directory of the valid version, if there is one."""
+def _pointed_version(folder: Path) -> Path | None:
+    """Return what `current.json` names; None if that cannot be told."""
     try:
         name = json.loads((folder / POINTER).read_text(encoding="utf-8"))["version"]
     except OSError, ValueError, KeyError, TypeError:
         return None
-    return folder / str(name)
+    if not isinstance(name, str) or Path(name).name != name:
+        return None
+    return folder / name
 
 
 def read_index(version: Path) -> list[Picture]:
@@ -91,25 +100,77 @@ def write_index(version: Path, pictures: list[Picture]) -> None:
     )
 
 
-def load(folder: Path) -> list[Picture]:
-    """Return the pictures of the valid version; empty if there is none."""
-    version = current_version(folder)
-    if version is None:
-        return []
+def _pictures_of(version: Path) -> list[Picture] | None:
+    """Return the pictures of a version; None if it is not a valid one."""
     try:
-        return read_index(version)
+        return read_index(version) or None
     except OSError, ValueError, KeyError, TypeError:
-        return []
-
-
-def thumbnail(folder: Path, picture: Picture) -> bytes | None:
-    version = current_version(folder)
-    if version is None:
         return None
+
+
+def resolve(folder: Path) -> tuple[Path, list[Picture]] | None:
+    """Find the valid version and its pictures.
+
+    None means there are no pictures yet. `Unreadable` means there are some,
+    but it cannot be told which are valid. If `current.json` is damaged or
+    names nothing, a single valid version is used.
+    """
+    pointed = _pointed_version(folder)
+    if pointed and (pictures := _pictures_of(pointed)):
+        return pointed, pictures
     try:
-        return (version / THUMBS / picture.thumb).read_bytes()
-    except OSError:
+        versions = [child for child in folder.iterdir() if child.is_dir()]
+    except FileNotFoundError:
         return None
+    except OSError as err:
+        raise Unreadable from err
+    if pointed is None or not pointed.exists():
+        valid = [(v, found) for v in versions if (found := _pictures_of(v))]
+        if len(valid) == 1:
+            return valid[0]
+    # A first import that was interrupted leaves a directory without index.
+    if not (folder / POINTER).exists() and not any(
+        (version / INDEX).exists() for version in versions
+    ):
+        return None
+    raise Unreadable
+
+
+def load(folder: Path) -> list[Picture]:
+    """Return the pictures of the valid version; empty if there are none yet."""
+    found = resolve(folder)
+    return found[1] if found else []
+
+
+def thumbnails(folder: Path, pictures: list[Picture]) -> list[bytes | None]:
+    """Return the small previews of some pictures."""
+    try:
+        found = resolve(folder)
+    except Unreadable:
+        found = None
+    result: list[bytes | None] = []
+    for picture in pictures:
+        data = None
+        if found:
+            with suppress(OSError):
+                data = (found[0] / THUMBS / picture.thumb).read_bytes()
+        result.append(data)
+    return result
+
+
+def _remove_others(folder: Path, keep: Path) -> None:
+    # Failing to tidy up must never fail the switch that already happened.
+    with suppress(OSError):
+        for child in folder.iterdir():
+            if child.is_dir() and child != keep:
+                shutil.rmtree(child, ignore_errors=True)
+
+
+def tidy(folder: Path) -> None:
+    """Remove leftovers, but only next to a valid current version."""
+    pointed = _pointed_version(folder)
+    if pointed and _pictures_of(pointed):
+        _remove_others(folder, pointed)
 
 
 def activate(folder: Path, version: Path) -> None:
@@ -120,9 +181,7 @@ def activate(folder: Path, version: Path) -> None:
     if any(not (version / THUMBS / picture.thumb).is_file() for picture in pictures):
         raise ValueError("version with missing previews")
     _write_json(folder / POINTER, {"version": version.name})
-    for other in folder.iterdir():
-        if other.is_dir() and other != version:
-            shutil.rmtree(other, ignore_errors=True)
+    _remove_others(folder, version)
 
 
 def remove(path: Path) -> None:

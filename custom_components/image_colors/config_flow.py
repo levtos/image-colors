@@ -51,7 +51,7 @@ from .folder import (
     list_import_directories,
     staging_dir,
 )
-from .folder_store import thumbnail
+from .folder_store import thumbnails
 from .raster import contact_sheet
 from .source import margins_from
 from .tv_client import CaptureError, async_read_fingerprint
@@ -276,6 +276,7 @@ class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class ImageColorsOptionsFlow(OptionsFlow):
     _page = 0
+    _shown: tuple[str, ...] = ()
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -361,6 +362,8 @@ class ImageColorsOptionsFlow(OptionsFlow):
         source = self._folder()
         if source is None:
             return self.async_abort(reason="not_loaded")
+        if source.unreadable:
+            return self.async_abort(reason="unreadable")
         if not source.pictures:
             return self.async_abort(reason="no_pictures")
         pages = math.ceil(len(source.pictures) / PAGE_SIZE)
@@ -393,28 +396,32 @@ class ImageColorsOptionsFlow(OptionsFlow):
         source = self._folder()
         if source is None:
             return self.async_abort(reason="not_loaded")
-        pages = math.ceil(len(source.pictures) / PAGE_SIZE)
-        start = self._page * PAGE_SIZE
-        page = source.pictures[start : start + PAGE_SIZE]
-        if user_input is not None and CONF_DISABLED in user_input:
+        if user_input is not None:
+            # The pictures that were on screen, even if the folder changed since.
             await source.async_set_enabled(
-                {picture.name for picture in page}, set(user_input[CONF_DISABLED])
+                set(self._shown), set(user_input.get(CONF_DISABLED, []))
             )
             if not user_input.get(CONF_NEXT):
                 return self.async_create_entry(data=dict(self.config_entry.options))
             self._page += 1
-            return await self.async_step_pictures()
+        pages = math.ceil(len(source.pictures) / PAGE_SIZE)
+        start = self._page * PAGE_SIZE
+        page = source.pictures[start : start + PAGE_SIZE]
+        self._shown = tuple(picture.name for picture in page)
 
-        thumbnails = await self.hass.async_add_executor_job(
-            lambda: [thumbnail(source.folder, picture) for picture in page]
+        previews = await self.hass.async_add_executor_job(
+            thumbnails, source.folder, page
         )
         sheet = await self.hass.async_add_executor_job(
-            contact_sheet, thumbnails, start + 1
+            contact_sheet, previews, start + 1
         )
         fields: dict[vol.Marker, Any] = {
-            vol.Required(
+            # Optional, so that unticking everything is not undone by a default.
+            vol.Optional(
                 CONF_DISABLED,
-                default=[picture.name for picture in page if not picture.enabled],
+                description={
+                    "suggested_value": [p.name for p in page if not p.enabled]
+                },
             ): selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[

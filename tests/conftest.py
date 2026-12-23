@@ -36,6 +36,13 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     yield
 
 
+@pytest.fixture
+def config_dir(hass: HomeAssistant, tmp_path: Path) -> Path:
+    """Keep everything a test stores inside its own temporary directory."""
+    hass.config.config_dir = str(tmp_path / "config")
+    return tmp_path / "config"
+
+
 def make_certificate(directory: Path, name: str) -> tuple[ssl.SSLContext, str]:
     key = ec.generate_private_key(ec.SECP256R1())
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])

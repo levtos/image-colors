@@ -110,7 +110,8 @@
       "not_loaded": "This source is not loaded.",
       "import_running": "An import is already running. Wait until it is finished.",
       "import_started": "The import runs in the background. You can follow it under Notifications.",
-      "no_pictures": "This folder has no pictures yet."
+      "no_pictures": "This folder has no pictures yet.",
+      "unreadable": "The stored pictures cannot be read. Nothing was deleted."
     }
   },
   "selector": {
@@ -154,7 +155,8 @@
               "decode_failed": "The picture is damaged",
               "certificate_changed": "The TV certificate changed",
               "no_images": "No pictures",
-              "importing": "Import is running"
+              "importing": "Import is running",
+              "unreadable": "The stored pictures cannot be read"
             }
           }
         }
@@ -194,6 +196,12 @@
     },
     "import_failed": {
       "message": "Import failed, the previous pictures stay. {reason}"
+    },
+    "import_interrupted": {
+      "message": "The import was interrupted. Please start it again."
+    },
+    "unreadable": {
+      "message": "The stored pictures of this folder cannot be read. Nothing was deleted. Add the folder again."
     },
     "broken": {
       "message": "damaged"
