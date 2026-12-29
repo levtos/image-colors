@@ -38,10 +38,6 @@
         "data": {
           "name": "Name"
         }
-      },
-      "pc_code": {
-        "title": "Programm koppeln",
-        "description": "Starte das Programm am PC und gib dort die Adresse von Home Assistant und diesen Kopplungscode ein:\n\n**{code}**\n\nDer Code gilt einmal, eine Stunde lang, nachdem du diesen Dialog geschlossen hast."
       }
     },
     "error": {
@@ -56,7 +52,8 @@
       "already_configured": "Diese Quelle ist schon eingerichtet."
     },
     "create_entry": {
-      "folder": "Der Import läuft im Hintergrund. Den Fortschritt siehst du unter Benachrichtigungen."
+      "folder": "Der Import läuft im Hintergrund. Den Fortschritt siehst du unter Benachrichtigungen.",
+      "pc": "Starte das Programm am PC und gib dort die Adresse von Home Assistant und diesen Kopplungscode ein:\n\n**{code}**\n\nDer Code gilt sofort, einmal und eine Stunde lang. Lass dieses Fenster offen, bis das Programm gekoppelt ist. Ist der Code weg, wähle **Konfigurieren → Neu koppeln**."
     }
   },
   "options": {
@@ -131,7 +128,11 @@
       },
       "pc_pair": {
         "title": "Neu koppeln",
-        "description": "Neuer Kopplungscode:\n\n**{code}**\n\nMit dem Bestätigen verliert das bisher gekoppelte Programm seine Verbindung. Der Code gilt einmal, eine Stunde lang."
+        "description": "Absenden trennt das bisher gekoppelte Programm und zeigt einen neuen Code."
+      },
+      "pc_code": {
+        "title": "Programm koppeln",
+        "description": "Neuer Kopplungscode:\n\n**{code}**\n\nDer Code gilt sofort, einmal und eine Stunde lang. Gib ihn im Programm am PC ein und schließe danach dieses Fenster."
       }
     },
     "error": {

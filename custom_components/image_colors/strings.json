@@ -38,10 +38,6 @@
         "data": {
           "name": "Name"
         }
-      },
-      "pc_code": {
-        "title": "Pair the program",
-        "description": "Start the program on the PC and enter the address of Home Assistant and this pairing code:\n\n**{code}**\n\nThe code works once, for one hour after you close this dialog."
       }
     },
     "error": {
@@ -56,7 +52,8 @@
       "already_configured": "This source has already been added."
     },
     "create_entry": {
-      "folder": "The import runs in the background. You can follow it under Notifications."
+      "folder": "The import runs in the background. You can follow it under Notifications.",
+      "pc": "Start the program on the PC and enter the address of Home Assistant and this pairing code:\n\n**{code}**\n\nThe code works right away, once and for one hour. Keep this window open until the program is paired. If you lose the code, choose **Configure → Pair again**."
     }
   },
   "options": {
@@ -131,7 +128,11 @@
       },
       "pc_pair": {
         "title": "Pair again",
-        "description": "New pairing code:\n\n**{code}**\n\nSubmitting disconnects the program paired so far. The code works once, for one hour."
+        "description": "Submitting disconnects the program paired so far and shows a new code."
+      },
+      "pc_code": {
+        "title": "Pair the program",
+        "description": "New pairing code:\n\n**{code}**\n\nThe code works right away, once and for one hour. Enter it in the program on the PC and close this window afterwards."
       }
     },
     "error": {

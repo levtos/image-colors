@@ -112,7 +112,10 @@ def url_of(client) -> str:
 
 
 async def add_pc(hass, name="Test") -> tuple[config_entries.ConfigEntry, str]:
-    """Walk through the dialog; returns the entry and the shown code."""
+    """Walk through the dialog; returns the entry and the shown code.
+
+    The code is shown with the result, so it has to work without anything else.
+    """
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -122,9 +125,9 @@ async def add_pc(hass, name="Test") -> tuple[config_entries.ConfigEntry, str]:
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"name": name}
     )
-    assert result["step_id"] == "pc_code"
+    assert result["type"] == "create_entry"
+    assert result["description"] == "pc"
     code = result["description_placeholders"]["code"]
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     return result["result"], code
 
@@ -398,8 +401,11 @@ async def test_pairing_again_locks_out_the_old_program(hass, server, paired):
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "pc_pair"}
     )
+    # Nothing happens before the user confirms.
+    assert program.statuses[-1] != link.Status.REFUSED
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "pc_code"
     code = result["description_placeholders"]["code"]
-    await hass.config_entries.options.async_configure(result["flow_id"], {})
 
     await until(lambda: link.Status.REFUSED in program.statuses)
     assert link.REFUSED_PAUSE in program.pauses
@@ -407,7 +413,10 @@ async def test_pairing_again_locks_out_the_old_program(hass, server, paired):
     assert (
         await server.get(LINK_PATH, headers={KEY_HEADER: program.key})
     ).status == 401
+    # The code works while the dialog still shows it.
     assert await link.pair(url_of(server), code) != program.key
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] == "create_entry"
 
 
 async def test_a_second_program_replaces_the_first(hass, paired):
