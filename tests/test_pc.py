@@ -99,6 +99,9 @@ class Program:
 @pytest.fixture
 async def server(hass, hass_client_no_auth, socket_enabled, monkeypatch):
     monkeypatch.setattr(session, "CHECK_SECONDS", 0.05)
+    # The test server freezes its routes when it starts, a real one does not.
+    # The preview platform adds one, so it has to be set up first.
+    assert await async_setup_component(hass, "image", {})
     assert await async_setup_component(hass, DOMAIN, {})
     client = await hass_client_no_auth()
     return client
