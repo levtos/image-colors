@@ -37,8 +37,8 @@ jobs:
           python-version: "3.14"
       - run: pip install -r pc/requirements.txt mypy==2.5.0
       - run: mypy pc/bildfarben_pc pc/build.py pc/entry.py pc/check_exe.py
-      - run: python pc/entry.py --self-test
       - run: python pc/build.py
+      - run: python pc/entry.py --self-test
       - name: Self-test of the built program
         timeout-minutes: 5
         run: python pc/check_exe.py
