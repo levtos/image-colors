@@ -271,6 +271,7 @@ async def test_bulky_attributes_are_not_recorded(hass, tv_entry):
         "captured_at",
         "last_capture_seconds",
         "skipped_ticks",
+        "revision",
     }
 
 

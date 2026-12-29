@@ -1,4 +1,4 @@
-"""The capture interval of a TV source, changeable without a dialog."""
+"""The own capture interval of a live source, changeable without a dialog."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import CONF_INTERVAL, TV_INTERVAL_ENTITY_MAX, TV_INTERVAL_MIN
 from .entity import SourceEntity
-from .tv import TVSource
+from .live import LiveSource
 
 
 async def async_setup_entry(
@@ -22,14 +22,14 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    if isinstance(entry.runtime_data, TVSource):
+    if isinstance(entry.runtime_data, LiveSource):
         async_add_entities([IntervalNumber(entry.runtime_data, "interval")])
 
 
 class IntervalNumber(SourceEntity, NumberEntity):
     """A view on the interval option, so it always matches "Configure"."""
 
-    source: TVSource
+    source: LiveSource
 
     _attr_device_class = NumberDeviceClass.DURATION
     _attr_entity_category = EntityCategory.CONFIG

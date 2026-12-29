@@ -36,7 +36,9 @@ from .const import (
     MARGIN_KEYS,
     MODE_LOOP,
     MODE_ONCE,
+    PC_INTERVAL_DEFAULT,
     SOURCE_FOLDER,
+    SOURCE_PC,
     SOURCE_TV,
     TV_INTERVAL_DEFAULT,
     TV_INTERVAL_MAX,
@@ -52,6 +54,8 @@ from .folder import (
     staging_dir,
 )
 from .folder_store import thumbnails
+from .pairing import new_code, pairing_data
+from .protocol import format_code
 from .raster import contact_sheet
 from .source import margins_from
 from .tv_client import CaptureError, async_read_fingerprint
@@ -158,8 +162,22 @@ def tv_name(hass: HomeAssistant, entity: er.RegistryEntry) -> str:
     return (state.name if state else None) or entity.original_name or "TV"
 
 
+def live_schema(values: dict[str, Any], default_interval: int) -> vol.Schema:
+    """Interval and margins of a live source."""
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_INTERVAL, default=values.get(CONF_INTERVAL, default_interval)
+            ): seconds(TV_INTERVAL_MIN, TV_INTERVAL_MAX),
+            **margin_fields(values),
+        }
+    )
+
+
 class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    _name = ""
+    _code = ""
 
     @staticmethod
     @callback
@@ -169,7 +187,35 @@ class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="user", menu_options=["tv", "folder"])
+        return self.async_show_menu(step_id="user", menu_options=["tv", "pc", "folder"])
+
+    async def async_step_pc(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if name := user_input[CONF_NAME].strip():
+                self._name = name
+                return await self.async_step_pc_code()
+            errors[CONF_NAME] = "name_missing"
+        schema = vol.Schema({vol.Required(CONF_NAME): selector.TextSelector()})
+        return self.async_show_form(step_id="pc", data_schema=schema, errors=errors)
+
+    async def async_step_pc_code(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the code for the Windows program."""
+        if user_input is None:
+            self._code = new_code()
+            return self.async_show_form(
+                step_id="pc_code",
+                data_schema=vol.Schema({}),
+                description_placeholders={"code": format_code(self._code)},
+            )
+        return self.async_create_entry(
+            title=self._name,
+            data={CONF_SOURCE_TYPE: SOURCE_PC, **pairing_data(self._code)},
+        )
 
     async def async_step_tv(
         self, user_input: dict[str, Any] | None = None
@@ -277,15 +323,25 @@ class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
 class ImageColorsOptionsFlow(OptionsFlow):
     _page = 0
     _shown: tuple[str, ...] = ()
+    _code = ""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if self.config_entry.data[CONF_SOURCE_TYPE] == SOURCE_TV:
             return await self.async_step_tv()
+        if self.config_entry.data[CONF_SOURCE_TYPE] == SOURCE_PC:
+            return await self.async_step_pc()
         return self.async_show_menu(
             step_id="init",
             menu_options=["settings", "add_pictures", "choose_pictures"],
+        )
+
+    async def async_step_pc(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id="pc", menu_options=["pc_settings", "pc_pair"]
         )
 
     def _folder(self) -> FolderSource | None:
@@ -456,6 +512,20 @@ class ImageColorsOptionsFlow(OptionsFlow):
     async def async_step_tv(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        return self._live_step("tv", TV_INTERVAL_DEFAULT, user_input)
+
+    async def async_step_pc_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self._live_step("pc_settings", PC_INTERVAL_DEFAULT, user_input)
+
+    @callback
+    def _live_step(
+        self,
+        step_id: str,
+        default_interval: int,
+        user_input: dict[str, Any] | None,
+    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         values = dict(self.config_entry.options)
         if user_input is not None:
@@ -464,14 +534,25 @@ class ImageColorsOptionsFlow(OptionsFlow):
                 return self.async_create_entry(data=user_input)
             errors["base"] = "margins_too_large"
             values = user_input
-
-        schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_INTERVAL,
-                    default=values.get(CONF_INTERVAL, TV_INTERVAL_DEFAULT),
-                ): seconds(TV_INTERVAL_MIN, TV_INTERVAL_MAX),
-                **margin_fields(values),
-            }
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=live_schema(values, default_interval),
+            errors=errors,
         )
-        return self.async_show_form(step_id="tv", data_schema=schema, errors=errors)
+
+    async def async_step_pc_pair(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """A new code. Confirming it disconnects the paired program."""
+        if user_input is None:
+            self._code = new_code()
+            return self.async_show_form(
+                step_id="pc_pair",
+                data_schema=vol.Schema({}),
+                description_placeholders={"code": format_code(self._code)},
+            )
+        entry = self.config_entry
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, **pairing_data(self._code)}
+        )
+        return self.async_create_entry(data=dict(entry.options))

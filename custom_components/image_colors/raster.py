@@ -28,6 +28,8 @@ MAX_PIXELS = 50_000_000
 MAX_MARGIN_SUM = 0.9
 FOLDER_FORMATS = ("JPEG", "PNG", "WEBP")
 THUMBNAIL_SIZE = (160, 90)
+# Largest picture a single fetch hands out.
+PICTURE_SIZE = (480, 270)
 
 # Sample fields shown in the preview: columns and rows, end excluded.
 SAMPLE_FIELDS: tuple[tuple[range, range], ...] = (
@@ -223,6 +225,22 @@ def thumbnail_jpeg(image: Image.Image) -> bytes:
     buffer = io.BytesIO()
     small.save(buffer, "JPEG", quality=75)
     return buffer.getvalue()
+
+
+def picture_jpeg(image: Image.Image) -> tuple[bytes, int, int]:
+    """Shrink a picture to at most PICTURE_SIZE; returns JPEG, width, height."""
+    small = image.copy()
+    small.thumbnail(PICTURE_SIZE, Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    small.save(buffer, "JPEG", quality=80)
+    return buffer.getvalue(), small.width, small.height
+
+
+def grid_picture(grid: bytes) -> tuple[bytes, int, int]:
+    """The grid as a picture with hard cell edges; returns PNG, width, height."""
+    image = Image.frombytes("RGB", (COLUMNS, ROWS), grid)
+    big = image.resize(PICTURE_SIZE, Image.Resampling.NEAREST)
+    return _png(big), big.width, big.height
 
 
 def contact_sheet(

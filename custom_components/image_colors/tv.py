@@ -29,15 +29,24 @@ from .const import (
     CAPTURE_COMMAND,
     CAPTURE_TIMEOUT,
     CONF_FINGERPRINT,
-    CONF_INTERVAL,
     CONF_TV_ENTITY,
     DOMAIN,
     SOURCE_TV,
     TV_INTERVAL_DEFAULT,
     WEBOSTV_DOMAIN,
 )
-from .raster import ImageError, Margins, Raster, crop_margins, decode, raster_of
-from .source import Source, SourceState, margins_from
+from .live import CaptureSettings, LiveSource, Picture, picture_error
+from .raster import (
+    ImageError,
+    Margins,
+    Raster,
+    crop_margins,
+    decode,
+    is_black,
+    picture_jpeg,
+    raster_of,
+)
+from .source import SourceState
 from .tv_client import (
     CaptureError,
     CertificateChanged,
@@ -57,10 +66,18 @@ def _convert(data: bytes, margins: Margins) -> Raster:
     return raster_of(crop_margins(image, margins))
 
 
-class TVSource(Source):
+def _shrink(data: bytes) -> Picture:
+    # The whole picture, without margins: it is used to set them.
+    image = decode(data, formats=("JPEG",))
+    small, width, height = picture_jpeg(image)
+    return Picture(small, "image/jpeg", width, height, is_black(image))
+
+
+class TVSource(LiveSource):
     """Captures of an LG webOS TV, taken through the official integration."""
 
     source_type = SOURCE_TV
+    default_interval = TV_INTERVAL_DEFAULT
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, entry)
@@ -68,13 +85,11 @@ class TVSource(Source):
         # Ticks left out since switching on because a capture was running.
         self.skipped_ticks = 0
         self._generation = 0
+        # The interval and "get picture" never ask the TV at the same time.
+        self._capturing = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
         self._timer: CALLBACK_TYPE | None = None
         self._tracker: CALLBACK_TYPE | None = None
-
-    @property
-    def interval(self) -> int:
-        return self.entry.options.get(CONF_INTERVAL, TV_INTERVAL_DEFAULT)
 
     def _tv_entity_id(self) -> str | None:
         return er.async_resolve_entity_id(
@@ -106,9 +121,13 @@ class TVSource(Source):
 
     async def async_set_active(self, active: bool) -> None:
         if active == self.active:
+            if not active:
+                # Switching off means: back to the own settings.
+                self.async_set_override(None)
             return
         self.active = active
         if not active:
+            self._override = None
             self._stop()
             self.publish(SourceState.INACTIVE)
             return
@@ -136,11 +155,20 @@ class TVSource(Source):
         self._stop()
 
     @callback
+    def _settings_changed(self) -> None:
+        if not self.active:
+            return
+        self._start_timer()
+        # A running capture is left alone; the next one follows right after it.
+        if not self._task or self._task.done():
+            self._tick()
+
+    @callback
     def _start_timer(self) -> None:
         if self._timer:
             self._timer()
         self._timer = async_track_time_interval(
-            self.hass, self._tick, timedelta(seconds=self.interval)
+            self.hass, self._tick, timedelta(seconds=self.settings.interval)
         )
 
     @callback
@@ -173,21 +201,30 @@ class TVSource(Source):
             # Never stacked and never caught up: this tick is simply left out.
             self.skipped_ticks += 1
             return
+        if self._capturing.locked():
+            # A single picture is being fetched; this tick is left out.
+            return
         if problem := self._tv_problem():
             self.publish_if_changed(SourceState.INACTIVE, problem)
             return
         self._task = self.entry.async_create_background_task(
-            self.hass, self._async_capture(self._generation), f"{DOMAIN}_capture"
+            self.hass,
+            self._async_capture(self._generation, self.settings),
+            f"{DOMAIN}_capture",
         )
 
-    async def _async_capture(self, generation: int) -> None:
+    async def _async_capture(self, generation: int, used: CaptureSettings) -> None:
         """Take one capture within one deadline. There are no retries."""
         started = time.monotonic()
         raster: Raster | None = None
         error: CaptureError | None = None
         try:
             async with asyncio.timeout(CAPTURE_TIMEOUT):
-                raster = await self._async_read_tv()
+                async with self._capturing:
+                    data = await self._async_fetch_tv()
+                raster = await self.hass.async_add_executor_job(
+                    _convert, data, used.margins
+                )
         except TimeoutError:
             error = CaptureError("timeout")
         except CaptureError as err:
@@ -207,13 +244,42 @@ class TVSource(Source):
             self.count(f"failed_{error.reason}")
             if isinstance(error, CertificateChanged):
                 self._create_certificate_issue(issue_id, error.fingerprint)
-            self.publish(SourceState.ERROR, reason=error.reason)
+            self.publish(SourceState.ERROR, reason=error.reason, revision=used.revision)
         elif raster:
             self.count("captured")
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-            self.publish_raster(raster)
+            self.publish_raster(raster, used.revision)
+        if used != self.settings:
+            # Changed meanwhile: do not wait a whole interval for the new ones.
+            self._task = None
+            self._tick()
 
-    async def _async_read_tv(self) -> Raster:
+    async def _async_picture(self) -> Picture:
+        if problem := self._tv_problem():
+            raise picture_error(problem)
+        try:
+            async with asyncio.timeout(CAPTURE_TIMEOUT):
+                async with self._capturing:
+                    data = await self._async_fetch_tv()
+                return await self.hass.async_add_executor_job(_shrink, data)
+        except TimeoutError:
+            reason = "timeout"
+        except CertificateChanged as err:
+            self._create_certificate_issue(
+                certificate_issue_id(self.entry.entry_id), err.fingerprint
+            )
+            reason = err.reason
+        except CaptureError as err:
+            reason = err.reason
+        except ImageError:
+            reason = "decode_failed"
+        except Exception as err:  # The message could contain the TV address.
+            _LOGGER.debug("Picture failed: %s", type(err).__name__)
+            reason = "fetch_failed"
+        self.count(f"picture_failed_{reason}")
+        raise picture_error(reason)
+
+    async def _async_fetch_tv(self) -> bytes:
         entity_id = self._tv_entity_id()
         host = self._tv_host()
         if not entity_id or not host:
@@ -237,13 +303,10 @@ class TVSource(Source):
         ):
             raise CaptureError("invalid_response")
         url = await async_capture_url(answer["imageUri"], host)
-        data = await async_fetch(
+        return await async_fetch(
             async_get_clientsession(self.hass),
             url,
             bytes.fromhex(self.entry.data[CONF_FINGERPRINT]),
-        )
-        return await self.hass.async_add_executor_job(
-            _convert, data, margins_from(self.entry.options)
         )
 
     @callback
@@ -260,14 +323,13 @@ class TVSource(Source):
         )
 
     def extra_attributes(self) -> dict[str, Any]:
-        return {
+        return super().extra_attributes() | {
             "last_capture_seconds": self.last_duration,
             "skipped_ticks": self.skipped_ticks,
         }
 
     def diagnostics(self) -> dict[str, Any]:
-        return (
-            super().diagnostics()
-            | self.extra_attributes()
-            | {"interval": self.interval}
-        )
+        return super().diagnostics() | {
+            "last_capture_seconds": self.last_duration,
+            "skipped_ticks": self.skipped_ticks,
+        }

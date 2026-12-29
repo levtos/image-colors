@@ -28,6 +28,21 @@ jobs:
       - run: pip install uv
       - run: uv pip install --system --override requirements-override.txt -r requirements-test.txt
       - run: python -m pytest -q
+  windows-program:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r pc/requirements.txt mypy==2.5.0
+      - run: mypy pc/bildfarben_pc pc/build.py pc/entry.py
+      - run: python pc/build.py
+      - name: Self-test of the built program
+        timeout-minutes: 5
+        run: |
+          $process = Start-Process -FilePath pc/dist/BildfarbenPC.exe -ArgumentList "--self-test" -Wait -PassThru
+          exit $process.ExitCode
   hassfest:
     runs-on: ubuntu-latest
     steps:

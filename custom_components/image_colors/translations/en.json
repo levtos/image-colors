@@ -5,6 +5,7 @@
         "title": "Add picture source",
         "menu_options": {
           "tv": "TV (LG webOS)",
+          "pc": "PC screen (Windows)",
           "folder": "Picture folder"
         }
       },
@@ -30,6 +31,17 @@
           "margin_bottom": "Margin bottom",
           "margin_left": "Margin left"
         }
+      },
+      "pc": {
+        "title": "PC screen",
+        "description": "The colours come from the Bildfarben program on your Windows PC. You find it on the release page of the integration.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "pc_code": {
+        "title": "Pair the program",
+        "description": "Start the program on the PC and enter the address of Home Assistant and this pairing code:\n\n**{code}**\n\nThe code works once, for one hour after you close this dialog."
       }
     },
     "error": {
@@ -98,6 +110,28 @@
           "disabled": "Not shown",
           "next": "Continue with the next page"
         }
+      },
+      "pc": {
+        "title": "PC screen",
+        "menu_options": {
+          "pc_settings": "Interval and margins",
+          "pc_pair": "Pair again"
+        }
+      },
+      "pc_settings": {
+        "title": "Settings",
+        "description": "Margins are cut off before the colours are read.",
+        "data": {
+          "interval": "New picture every",
+          "margin_top": "Margin top",
+          "margin_right": "Margin right",
+          "margin_bottom": "Margin bottom",
+          "margin_left": "Margin left"
+        }
+      },
+      "pc_pair": {
+        "title": "Pair again",
+        "description": "New pairing code:\n\n**{code}**\n\nSubmitting disconnects the program paired so far. The code works once, for one hour."
       }
     },
     "error": {
@@ -156,7 +190,14 @@
               "certificate_changed": "The TV certificate changed",
               "no_images": "No pictures",
               "importing": "Import is running",
-              "unreadable": "The stored pictures cannot be read"
+              "unreadable": "The stored pictures cannot be read",
+              "not_connected": "PC program is not connected",
+              "locked": "PC is locked",
+              "suspended": "PC is going to sleep",
+              "display_off": "Screen is off",
+              "display_missing": "Screen is not connected",
+              "capture_failed": "The screen cannot be captured",
+              "no_signal": "Nothing heard from the PC"
             }
           },
           "last_capture_seconds": {
@@ -164,6 +205,12 @@
           },
           "skipped_ticks": {
             "name": "Skipped captures"
+          },
+          "interval": {
+            "name": "Interval"
+          },
+          "revision": {
+            "name": "Revision"
           }
         }
       }
@@ -252,6 +299,121 @@
     },
     "unexpected": {
       "message": "Unexpected error, see the log."
+    },
+    "not_live": {
+      "message": "This source is a picture folder. The action only works for a TV or a PC screen."
+    },
+    "reset_with_values": {
+      "message": "Either reset or set values, not both."
+    },
+    "values_missing": {
+      "message": "Interval, all four margins and a revision are needed."
+    },
+    "margins_too_large": {
+      "message": "The margins leave no picture."
+    },
+    "picture_tv_off": {
+      "message": "The TV is off."
+    },
+    "picture_tv_unavailable": {
+      "message": "The TV is not available."
+    },
+    "picture_tv_missing": {
+      "message": "The TV is no longer set up."
+    },
+    "picture_timeout": {
+      "message": "No picture arrived in time."
+    },
+    "picture_command_failed": {
+      "message": "The TV refused the capture, for example because the content is protected."
+    },
+    "picture_invalid_response": {
+      "message": "The TV gave an unexpected answer, for example because the content is protected."
+    },
+    "picture_bad_address": {
+      "message": "The TV named an unexpected address."
+    },
+    "picture_redirect": {
+      "message": "The TV redirected the request."
+    },
+    "picture_fetch_failed": {
+      "message": "The picture could not be loaded."
+    },
+    "picture_too_large": {
+      "message": "The picture is too large."
+    },
+    "picture_not_jpeg": {
+      "message": "The TV did not deliver a JPEG picture."
+    },
+    "picture_decode_failed": {
+      "message": "The picture is damaged."
+    },
+    "picture_certificate_changed": {
+      "message": "The TV certificate changed. See Repairs."
+    },
+    "picture_not_loaded": {
+      "message": "This source is not loaded."
+    },
+    "picture_source_inactive": {
+      "message": "Switch the source on first. The PC only captures while it is active."
+    },
+    "picture_not_connected": {
+      "message": "The PC program is not connected."
+    },
+    "picture_locked": {
+      "message": "The PC is locked."
+    },
+    "picture_suspended": {
+      "message": "The PC is going to sleep."
+    },
+    "picture_display_off": {
+      "message": "The screen is off."
+    },
+    "picture_display_missing": {
+      "message": "The chosen screen is not connected."
+    },
+    "picture_capture_failed": {
+      "message": "The screen cannot be captured."
+    }
+  },
+  "services": {
+    "set_capture": {
+      "name": "Set capture",
+      "description": "Overrides interval and margins of a TV or PC source until it is switched off.",
+      "fields": {
+        "reset": {
+          "name": "Reset",
+          "description": "Go back to the own settings of the source."
+        },
+        "interval": {
+          "name": "Interval",
+          "description": "Seconds between two captures."
+        },
+        "margin_top": {
+          "name": "Margin top",
+          "description": "Share of the picture height, 0 to 0.9."
+        },
+        "margin_right": {
+          "name": "Margin right",
+          "description": "Share of the picture width, 0 to 0.9."
+        },
+        "margin_bottom": {
+          "name": "Margin bottom",
+          "description": "Share of the picture height, 0 to 0.9."
+        },
+        "margin_left": {
+          "name": "Margin left",
+          "description": "Share of the picture width, 0 to 0.9."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Any text. The colour grid repeats it once these values apply."
+        }
+      }
+    },
+    "get_picture": {
+      "name": "Get picture",
+      "description": "Returns one small picture of a TV, or the colours of a PC screen. Nothing is stored."
     }
   }
 }
