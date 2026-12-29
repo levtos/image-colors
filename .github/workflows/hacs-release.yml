@@ -36,12 +36,11 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -r pc/requirements.txt
+      - run: python pc/entry.py --self-test
       - run: python pc/build.py
       - name: Self-test of the built program
         timeout-minutes: 5
-        run: |
-          $process = Start-Process -FilePath pc/dist/BildfarbenPC.exe -ArgumentList "--self-test" -Wait -PassThru
-          exit $process.ExitCode
+        run: python pc/check_exe.py
       - name: Attach program and checksum to the release
         env:
           GH_TOKEN: ${{ github.token }}
