@@ -192,30 +192,21 @@ class ImageColorsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_pc(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Create the source, then show the code for the Windows program."""
         errors: dict[str, str] = {}
         if user_input is not None:
             if name := user_input[CONF_NAME].strip():
-                self._name = name
-                return await self.async_step_pc_code()
+                code = new_code()
+                # The code has to work while it is shown, so it is stored first.
+                return self.async_create_entry(
+                    title=name,
+                    data={CONF_SOURCE_TYPE: SOURCE_PC, **pairing_data(code)},
+                    description="pc",
+                    description_placeholders={"code": format_code(code)},
+                )
             errors[CONF_NAME] = "name_missing"
         schema = vol.Schema({vol.Required(CONF_NAME): selector.TextSelector()})
         return self.async_show_form(step_id="pc", data_schema=schema, errors=errors)
-
-    async def async_step_pc_code(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Show the code for the Windows program."""
-        if user_input is None:
-            self._code = new_code()
-            return self.async_show_form(
-                step_id="pc_code",
-                data_schema=vol.Schema({}),
-                description_placeholders={"code": format_code(self._code)},
-            )
-        return self.async_create_entry(
-            title=self._name,
-            data={CONF_SOURCE_TYPE: SOURCE_PC, **pairing_data(self._code)},
-        )
 
     async def async_step_tv(
         self, user_input: dict[str, Any] | None = None
@@ -543,16 +534,22 @@ class ImageColorsOptionsFlow(OptionsFlow):
     async def async_step_pc_pair(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """A new code. Confirming it disconnects the paired program."""
+        """Confirm that the paired program is disconnected."""
         if user_input is None:
-            self._code = new_code()
-            return self.async_show_form(
-                step_id="pc_pair",
-                data_schema=vol.Schema({}),
-                description_placeholders={"code": format_code(self._code)},
-            )
+            return self.async_show_form(step_id="pc_pair", data_schema=vol.Schema({}))
+        code = new_code()
         entry = self.config_entry
         self.hass.config_entries.async_update_entry(
-            entry, data={**entry.data, **pairing_data(self._code)}
+            entry, data={**entry.data, **pairing_data(code)}
         )
-        return self.async_create_entry(data=dict(entry.options))
+        return self.async_show_form(
+            step_id="pc_code",
+            data_schema=vol.Schema({}),
+            description_placeholders={"code": format_code(code)},
+        )
+
+    async def async_step_pc_code(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The new code is already valid; this only closes the dialog."""
+        return self.async_create_entry(data=dict(self.config_entry.options))

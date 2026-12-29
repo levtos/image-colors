@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.2.1
+
+- Der Kopplungscode gilt jetzt schon, während Home Assistant ihn anzeigt. Vorher erst nach „OK“.
+- Bei „Neu koppeln“ bestätigst du zuerst und siehst dann den neuen Code.
+
 ## 0.2.0
 
 - Neue Quelle „PC-Bildschirm“: Ein kleines Windows-Programm liefert die Farben deines Bildschirms.
