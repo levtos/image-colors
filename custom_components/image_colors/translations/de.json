@@ -5,6 +5,7 @@
         "title": "Bildquelle hinzufügen",
         "menu_options": {
           "tv": "Fernseher (LG webOS)",
+          "pc": "PC-Bildschirm (Windows)",
           "folder": "Bildordner"
         }
       },
@@ -30,6 +31,17 @@
           "margin_bottom": "Bildrand unten",
           "margin_left": "Bildrand links"
         }
+      },
+      "pc": {
+        "title": "PC-Bildschirm",
+        "description": "Die Farben liefert das Programm Bildfarben auf deinem Windows-PC. Du findest es auf der Release-Seite der Integration.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "pc_code": {
+        "title": "Programm koppeln",
+        "description": "Starte das Programm am PC und gib dort die Adresse von Home Assistant und diesen Kopplungscode ein:\n\n**{code}**\n\nDer Code gilt einmal, eine Stunde lang, nachdem du diesen Dialog geschlossen hast."
       }
     },
     "error": {
@@ -98,6 +110,28 @@
           "disabled": "Nicht zeigen",
           "next": "Mit der nächsten Seite weitermachen"
         }
+      },
+      "pc": {
+        "title": "PC-Bildschirm",
+        "menu_options": {
+          "pc_settings": "Takt und Bildrand",
+          "pc_pair": "Neu koppeln"
+        }
+      },
+      "pc_settings": {
+        "title": "Einstellungen",
+        "description": "Der Bildrand wird abgeschnitten, bevor die Farben gelesen werden.",
+        "data": {
+          "interval": "Neues Bild alle",
+          "margin_top": "Bildrand oben",
+          "margin_right": "Bildrand rechts",
+          "margin_bottom": "Bildrand unten",
+          "margin_left": "Bildrand links"
+        }
+      },
+      "pc_pair": {
+        "title": "Neu koppeln",
+        "description": "Neuer Kopplungscode:\n\n**{code}**\n\nMit dem Bestätigen verliert das bisher gekoppelte Programm seine Verbindung. Der Code gilt einmal, eine Stunde lang."
       }
     },
     "error": {
@@ -156,7 +190,14 @@
               "certificate_changed": "Das Zertifikat des Fernsehers hat sich geändert",
               "no_images": "Keine Bilder",
               "importing": "Import läuft",
-              "unreadable": "Die gespeicherten Bilder sind nicht lesbar"
+              "unreadable": "Die gespeicherten Bilder sind nicht lesbar",
+              "not_connected": "PC-Programm ist nicht verbunden",
+              "locked": "PC ist gesperrt",
+              "suspended": "PC geht in den Ruhezustand",
+              "display_off": "Bildschirm ist aus",
+              "display_missing": "Bildschirm ist nicht angeschlossen",
+              "capture_failed": "Der Bildschirm lässt sich nicht aufnehmen",
+              "no_signal": "Vom PC kommt nichts"
             }
           },
           "last_capture_seconds": {
@@ -164,6 +205,12 @@
           },
           "skipped_ticks": {
             "name": "Ausgelassene Takte"
+          },
+          "interval": {
+            "name": "Takt"
+          },
+          "revision": {
+            "name": "Revision"
           }
         }
       }
@@ -252,6 +299,121 @@
     },
     "unexpected": {
       "message": "Unerwarteter Fehler, siehe Protokoll."
+    },
+    "not_live": {
+      "message": "Diese Quelle ist ein Bildordner. Die Aktion geht nur bei Fernseher oder PC-Bildschirm."
+    },
+    "reset_with_values": {
+      "message": "Entweder zurücksetzen oder Werte setzen, nicht beides."
+    },
+    "values_missing": {
+      "message": "Es braucht Takt, alle vier Ränder und eine Revision."
+    },
+    "margins_too_large": {
+      "message": "Bei diesen Rändern bleibt kein Bild übrig."
+    },
+    "picture_tv_off": {
+      "message": "Der Fernseher ist aus."
+    },
+    "picture_tv_unavailable": {
+      "message": "Der Fernseher ist nicht verfügbar."
+    },
+    "picture_tv_missing": {
+      "message": "Der Fernseher ist nicht mehr eingerichtet."
+    },
+    "picture_timeout": {
+      "message": "Das Bild kam nicht rechtzeitig."
+    },
+    "picture_command_failed": {
+      "message": "Der Fernseher hat die Aufnahme abgelehnt, zum Beispiel weil der Inhalt geschützt ist."
+    },
+    "picture_invalid_response": {
+      "message": "Der Fernseher hat unerwartet geantwortet, zum Beispiel weil der Inhalt geschützt ist."
+    },
+    "picture_bad_address": {
+      "message": "Der Fernseher hat eine unerwartete Adresse genannt."
+    },
+    "picture_redirect": {
+      "message": "Der Fernseher hat umgeleitet."
+    },
+    "picture_fetch_failed": {
+      "message": "Das Bild konnte nicht geladen werden."
+    },
+    "picture_too_large": {
+      "message": "Das Bild ist zu groß."
+    },
+    "picture_not_jpeg": {
+      "message": "Der Fernseher hat kein JPEG-Bild geliefert."
+    },
+    "picture_decode_failed": {
+      "message": "Das Bild ist beschädigt."
+    },
+    "picture_certificate_changed": {
+      "message": "Das Zertifikat des Fernsehers hat sich geändert. Schau unter Reparaturen."
+    },
+    "picture_not_loaded": {
+      "message": "Diese Quelle ist nicht geladen."
+    },
+    "picture_source_inactive": {
+      "message": "Schalte die Quelle zuerst ein. Der PC nimmt nur auf, solange sie aktiv ist."
+    },
+    "picture_not_connected": {
+      "message": "Das PC-Programm ist nicht verbunden."
+    },
+    "picture_locked": {
+      "message": "Der PC ist gesperrt."
+    },
+    "picture_suspended": {
+      "message": "Der PC geht in den Ruhezustand."
+    },
+    "picture_display_off": {
+      "message": "Der Bildschirm ist aus."
+    },
+    "picture_display_missing": {
+      "message": "Der gewählte Bildschirm ist nicht angeschlossen."
+    },
+    "picture_capture_failed": {
+      "message": "Der Bildschirm lässt sich nicht aufnehmen."
+    }
+  },
+  "services": {
+    "set_capture": {
+      "name": "Aufnahme vorgeben",
+      "description": "Gibt Takt und Bildrand einer Fernseher- oder PC-Quelle vor, bis sie ausgeschaltet wird.",
+      "fields": {
+        "reset": {
+          "name": "Zurücksetzen",
+          "description": "Wieder die eigenen Einstellungen der Quelle verwenden."
+        },
+        "interval": {
+          "name": "Takt",
+          "description": "Sekunden zwischen zwei Aufnahmen."
+        },
+        "margin_top": {
+          "name": "Bildrand oben",
+          "description": "Anteil der Bildhöhe, 0 bis 0,9."
+        },
+        "margin_right": {
+          "name": "Bildrand rechts",
+          "description": "Anteil der Bildbreite, 0 bis 0,9."
+        },
+        "margin_bottom": {
+          "name": "Bildrand unten",
+          "description": "Anteil der Bildhöhe, 0 bis 0,9."
+        },
+        "margin_left": {
+          "name": "Bildrand links",
+          "description": "Anteil der Bildbreite, 0 bis 0,9."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Beliebiger Text. Das Farbraster nennt ihn, sobald diese Werte gelten."
+        }
+      }
+    },
+    "get_picture": {
+      "name": "Bild holen",
+      "description": "Liefert ein kleines Bild des Fernsehers oder die Farben eines PC-Bildschirms. Nichts wird gespeichert."
     }
   }
 }

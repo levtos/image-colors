@@ -38,6 +38,8 @@ class Result:
     sequence: int
     captured_at: datetime
     reason: str | None
+    # Set if the grid was taken with overridden settings (see live.py).
+    revision: str | None = None
 
 
 def margins_from(options: Mapping[str, Any]) -> Margins:
@@ -70,17 +72,21 @@ class Source(ABC):
 
     @callback
     def publish(
-        self, state: SourceState, grid: bytes = b"", reason: str | None = None
+        self,
+        state: SourceState,
+        grid: bytes = b"",
+        reason: str | None = None,
+        revision: str | None = None,
     ) -> None:
         # Milliseconds keep the number rising across restarts without storage.
         sequence = max(self.result.sequence + 1, int(time.time() * 1000))
-        self.result = Result(state, grid, sequence, dt_util.utcnow(), reason)
+        self.result = Result(state, grid, sequence, dt_util.utcnow(), reason, revision)
         self.async_notify()
 
     @callback
-    def publish_raster(self, raster: Raster) -> None:
+    def publish_raster(self, raster: Raster, revision: str | None = None) -> None:
         state = SourceState.BLACK if raster.black else SourceState.READY
-        self.publish(state, raster.grid)
+        self.publish(state, raster.grid, revision=revision)
 
     @callback
     def publish_if_changed(self, state: SourceState, reason: str | None) -> None:

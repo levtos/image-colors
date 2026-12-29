@@ -1,0 +1,6 @@
+# What goes into the Windows program. Python 3.14.
+# Pillow and aiohttp match the versions of the verified Home Assistant release.
+aiohttp==3.14.5
+numpy==2.3.5
+Pillow==13.0.0
+pyinstaller==6.22.3

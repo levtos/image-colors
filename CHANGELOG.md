@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.2.0
+
+- Neue Quelle „PC-Bildschirm“: Ein kleines Windows-Programm liefert die Farben deines Bildschirms.
+- Das Programm schickt nur Farbwerte, nie ein Bild, und nimmt nur auf, solange die Quelle an ist.
+- Neue Aktion „Aufnahme vorgeben“: Takt und Bildrand vorübergehend ändern, zum Beispiel je Titel.
+- Neue Aktion „Bild holen“: ein kleines Bild des Fernsehers zum Einstellen, ohne es zu speichern.
+- Das Farbraster zeigt jetzt den geltenden Takt und die Revision der Vorgabe.
+- Deine Einrichtung läuft ohne Änderung weiter.
+
 ## 0.1.1
 
 - Der Fernseher kann jetzt jede Sekunde ein neues Bild liefern, vorher mindestens alle 10 Sekunden.

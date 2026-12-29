@@ -1,0 +1,35 @@
+set_capture:
+  target:
+    entity:
+      integration: image_colors
+      domain: sensor
+  fields:
+    reset:
+      selector:
+        boolean:
+    interval:
+      selector:
+        number:
+          min: 1
+          max: 3600
+          step: 1
+          unit_of_measurement: s
+          mode: box
+    margin_top: &margin
+      selector:
+        number:
+          min: 0
+          max: 0.9
+          step: 0.001
+          mode: box
+    margin_right: *margin
+    margin_bottom: *margin
+    margin_left: *margin
+    revision:
+      selector:
+        text:
+get_picture:
+  target:
+    entity:
+      integration: image_colors
+      domain: sensor

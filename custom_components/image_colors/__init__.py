@@ -10,29 +10,52 @@ from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_FOLDER_ID, CONF_SOURCE_TYPE, DOMAIN, SOURCE_TV
+from .const import (
+    CONF_FOLDER_ID,
+    CONF_SOURCE_TYPE,
+    DOMAIN,
+    SOURCE_FOLDER,
+    SOURCE_PC,
+    SOURCE_TV,
+)
 from .folder import (
     FolderSource,
     import_notification_id,
     remove_folder_data,
     state_store,
 )
+from .pc import PCSource
+from .pc_api import async_setup_views
+from .services import async_setup_services
 from .source import Source
 from .tv import TVSource, certificate_issue_id
 
 PLATFORMS = [Platform.IMAGE, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 
+SOURCES: dict[str, type[Source]] = {
+    SOURCE_TV: TVSource,
+    SOURCE_PC: PCSource,
+    SOURCE_FOLDER: FolderSource,
+}
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 type ImageColorsConfigEntry = ConfigEntry[Source]
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async_setup_services(hass)
+    async_setup_views(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ImageColorsConfigEntry) -> bool:
-    source_class = (
-        TVSource if entry.data[CONF_SOURCE_TYPE] == SOURCE_TV else FolderSource
-    )
-    source: Source = source_class(hass, entry)
+    source: Source = SOURCES[entry.data[CONF_SOURCE_TYPE]](hass, entry)
     await source.async_setup()
     entry.runtime_data = source
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
