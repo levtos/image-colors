@@ -197,8 +197,6 @@ class App:
 
 def self_test() -> None:
     """Check that the built program is complete. Raises if it is not."""
-    import tkinter
-
     import numpy as np
 
     from . import dialog, frames
@@ -214,9 +212,14 @@ def self_test() -> None:
         255,
         255,
     )
-    assert protocol.LINK_PATH and callable(dialog.ask_pairing)
+    assert protocol.LINK_PATH
     assert Path(icon_file()).is_file()
-    tkinter.Tcl().eval("info patchlevel")
+
+    async def never(url: str, code: str) -> None:
+        raise AssertionError("nobody presses the button")
+
+    # Builds the real window, so Tcl and Tk have to be complete.
+    assert not dialog.ask_pairing(texts(False), "", never, close_after=200)
     screens.enable_dpi_awareness()
 
 

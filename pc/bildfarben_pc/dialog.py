@@ -14,8 +14,12 @@ def ask_pairing(
     text: dict[str, str],
     url: str,
     pair: Callable[[str, str], Awaitable[None]],
+    close_after: int | None = None,
 ) -> bool:
-    """Show the window until paired or closed; True if paired."""
+    """Show the window until paired or closed; True if paired.
+
+    `close_after` closes it after that many milliseconds, for the self-test.
+    """
     window = tkinter.Tk()
     window.title(text["dialog_title"])
     window.resizable(False, False)
@@ -57,5 +61,7 @@ def ask_pairing(
     window.bind("<Return>", submit)
     window.bind("<Escape>", lambda event: window.destroy())
     entry.focus_force()
+    if close_after is not None:
+        window.after(close_after, window.destroy)
     window.mainloop()
     return bool(paired)
